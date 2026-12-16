@@ -169,7 +169,7 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros: o app.js é o comum, do vela
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261216m';
+  var VERSAO = '20261216n';
   var appUrl = '../velaligeira/app.js?v=' + VERSAO; /* app.js comum (repositório velaligeira): mudar a VERSAO aqui sempre que muda lá */
   var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = appUrl; document.head.appendChild(pl);
   /* Pedido ao servidor do Google com "pedidos de reserva": alguns pedidos ficam pendurados do lado
@@ -197,7 +197,9 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros: o app.js é o comum, do vela
   /* dados públicos SEM o histórico (o histórico vem à parte, só quando se abre «Histórico») */
   function arrancar(t) {
     var s = document.createElement('script'); s.type = 'application/json'; s.id = 'state'; s.textContent = t; document.body.appendChild(s);
-    var a = document.createElement('script'); a.id = 'app'; a.src = appUrl; document.body.appendChild(a);
+    /* cruzeiros.js (só desta página) corre antes do app.js: async=false mantém a ordem */
+    var z = document.createElement('script'); z.src = 'cruzeiros.js?v=' + VERSAO; z.async = false; document.body.appendChild(z);
+    var a = document.createElement('script'); a.id = 'app'; a.src = appUrl; a.async = false; document.body.appendChild(a);
   }
   function guardarCopia(t) { try { localStorage.setItem('ca_pub', JSON.stringify({ at: Date.now(), t: t })); } catch (e) {} }
   /* Última cópia dos dados públicos guardada neste navegador. Só para quem não tem sessão iniciada
