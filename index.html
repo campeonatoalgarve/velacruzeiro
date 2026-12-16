@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/png" href="../velaligeira/favicon.png?v=4">
+<title>Campeonato do Algarve de Vela de Cruzeiro · ARVS</title>
+<meta name="description" content="Classificações, ranking, etapas, avisos e inscrições do Campeonato do Algarve de Vela de Cruzeiro (Associação Regional de Vela do Sul).">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style id="css">/* VOICE: oficial e claro, como o quadro de avisos de um clube num dia de regata.
+   IDEA: o quadro oficial de avisos + a carta da costa algarvia, de Lagos a Vila Real.
+   PICTURE: a costa do Algarve com as 7 etapas marcadas; a seguir, as tabelas de classificação.
+   COLOUR: azul-mar profundo dominante, branco, amarelo de bandeira de sinal como acento.
+   TYPE: Barlow Semi Condensed (títulos, números) + Barlow (texto). LAYOUT: uma coluna larga, tabelas protagonistas. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#06192a);--ink:light-dark(#0c1f2e,#e6eff5);--mute:light-dark(#5a6b78,#9fb3c2);
+ --sea:light-dark(#0a4a6e,#0e5a85);--sea2:light-dark(#0d6a96,#2c8fc2);--seaInk:#ffffff;
+ --line:light-dark(#d9e2e8,#1d3a50);--soft:light-dark(#f1f5f8,#0b2437);--flag:#f4c20d;--warn:light-dark(#9a5b00,#ffc861);
+ --warnBg:light-dark(#fff4dc,#3a2a06);--ok:light-dark(#0a4a6e,#9fd3f0);--okBg:light-dark(#e3f0f8,#0f3550);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num,.tab,.chip,nav a{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:700}
+h2{font-size:28px;line-height:1.1;margin:0 0 14px;font-weight:700}
+h3{font-size:20px;margin:22px 0 10px;font-weight:600}
+a{color:var(--sea2)}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.top{background:var(--sea);color:var(--seaInk);position:sticky;top:0;z-index:20}
+header.top .wrap{display:flex;align-items:center;gap:14px;padding:8px max(5vw,16px);flex-wrap:wrap}
+header.top img{height:40px;width:auto;background:#fff;border-radius:6px;padding:3px}
+header.top .brand{font-weight:700;font-size:19px;font-family:"Barlow Semi Condensed",sans-serif;line-height:1.1}
+header.top .brand small{display:block;font-weight:500;font-size:13px;opacity:.85}
+.docsof{margin:6px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.docsof .docs{margin:0}
+.etabs{margin:8px 0 16px;border-bottom:2px solid var(--line);padding-bottom:8px}.etabs .tab{font-size:16px;font-weight:700}
+header.top a.home{display:flex;align-items:center;gap:14px;color:inherit;text-decoration:none;border-radius:8px}header.top a.home:focus-visible{outline:2px solid #fff;outline-offset:3px}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+nav a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:8px;font-size:17px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.fld{display:flex;flex-direction:column;gap:4px;margin:6px 0}.fld>span{font-size:14px;font-weight:600}.fld input,.fld select,.fld textarea{width:100%}textarea{font:16px Barlow,system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);max-width:100%}.pedform{border-top:1px solid var(--line);padding-top:12px}.pedcard{margin-top:12px}.pedcard h3{margin:0 0 4px}details summary{cursor:pointer;font-weight:600;margin:6px 0}
+header.top .sess{display:flex;align-items:center;gap:8px;font-size:14px}header.top .sess button{background:#fff;color:var(--sea);border:0;border-radius:8px;padding:8px 12px;font-weight:700;min-height:40px;cursor:pointer}
+nav a[aria-current=page]{background:rgba(255,255,255,.16);box-shadow:inset 0 -3px 0 var(--flag)}
+nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+.hero{background:var(--sea);color:#fff}
+.hero p{max-width:62ch;margin:6px 0 0;opacity:.92}
+.coast{position:relative;margin-top:18px;aspect-ratio:1000/528;border-radius:14px;overflow:hidden;background:#0a4a6e}
+.coast svg{position:absolute;inset:0;width:100%;height:100%}
+.stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:18px}
+.stage{display:block;color:inherit;text-decoration:none;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .15s,box-shadow .15s}
+.stage:hover,.stage:focus-visible{border-color:var(--sea2);box-shadow:0 2px 10px rgba(10,74,110,.18)}
+.stage .go{display:block;margin-top:8px;font-weight:600;font-size:14px;color:var(--sea2)}
+.mapstage{cursor:pointer}.mapstage:hover .ring,.mapstage:focus-visible .ring{stroke:#f4c20d;stroke-width:3}
+.stage b{font-family:"Barlow Semi Condensed",sans-serif;font-size:19px;display:block}
+.stage .meta{color:var(--mute);font-size:14px}
+.badge{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.b-prov{background:var(--warnBg);color:var(--warn)}.b-conf{background:var(--okBg);color:var(--ok)}.b-none{background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.b-par{background:var(--flag);color:#3a2c00}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.olho-w{position:relative;display:block}.olho-w>input{width:100%;box-sizing:border-box;padding-right:2.6em}.olho{position:absolute;right:2px;top:0;bottom:0;height:100%;width:2.6em;display:flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer;font-size:1.05em;line-height:1;padding:4px 6px;opacity:.6;color:inherit}.olho:hover,.olho.on{opacity:1}.olho:not(:disabled):active{transform:none;filter:none;box-shadow:none}.usrtab .olho-w{display:inline-block;vertical-align:middle}.usrtab .olho-w>input{padding-left:8px;padding-right:2.1em}.usrtab .olho{width:2.1em;padding:4px 2px}
+.tabrows{margin:0 0 12px}.tabrow{display:flex;align-items:flex-start;gap:10px;margin-bottom:4px}.tabrow-n{flex:0 0 118px;padding-top:14px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute,#667)}.tabrow .tabs{margin:0 0 6px;flex:1}.tabeu{margin-left:auto}@media(max-width:700px){.tabrow{display:block}.tabrow-n{display:block;padding:4px 0 2px}}
+.tab,.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:16px;font-weight:600;cursor:pointer;min-height:44px}
+.tab[aria-pressed=true]{background:var(--sea);border-color:var(--sea);color:#fff}
+.chip{min-height:36px;padding:5px 12px;font-size:15px}.chip[aria-pressed=true]{background:var(--flag);border-color:var(--flag);color:#2b2100}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-family:"Barlow Semi Condensed",sans-serif;font-weight:600;background:var(--soft);position:sticky;top:0;font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td.r{text-align:center;font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}
+td.r.d{color:var(--mute)}td.r .c{font-size:11px;display:block;color:var(--bad);line-height:1}
+.stick{position:sticky;left:0;background:var(--bg);z-index:1;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+th.stick{background:var(--soft);z-index:2}
+td.big{font-weight:700;font-size:16px}
+tr.top3 td.pos{color:var(--sea2);font-weight:700}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.empty{padding:28px;text-align:center;color:var(--mute);background:var(--soft);border-radius:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,.btn{font:600 16px Barlow,system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);padding:9px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--sea);border-color:var(--sea);color:#fff}
+button.warn{background:var(--flag);border-color:var(--flag);color:#2b2100}
+button.ghost{background:transparent}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px}
+button:disabled{opacity:.55;cursor:default}
+input,select{font:16px Barlow,system-ui,sans-serif;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px;max-width:100%}
+input.sail{width:7.5em}input.small{width:6em}
+.usrtab th.rad{text-align:center;white-space:normal;line-height:1.15;font-size:13px;min-width:64px}.usrtab td.rad{text-align:center}.usrtab td.rad input[type=checkbox]{width:18px;height:18px;accent-color:var(--sea);cursor:pointer}.usrtab td.rad input[type=checkbox]:disabled{cursor:not-allowed;opacity:.35}
+.usrscroll{max-height:calc(100vh - 140px);overflow:auto;overscroll-behavior:contain}.usrscroll thead th{position:sticky;top:0;z-index:3;box-shadow:inset 0 -1px 0 var(--line)}
+.usrtab tr.usrsub td{background:var(--soft);padding-top:2px;padding-bottom:6px;font-size:13px}.usrtab tr:has(+tr.usrsub) td{border-bottom:0}
+.usrnoms{display:flex;align-items:flex-end;gap:10px;flex-wrap:nowrap}.usrnoms+.usrnoms{margin-top:8px}.usrnoms>.mute{line-height:1.2;padding-bottom:6px}.usrnom{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:12px;line-height:1.1}.usrnom>span{white-space:nowrap}
+.usrtab select.usrsel,.usrtab input.usrsel{font-size:13px;min-height:32px;padding:4px 6px}.usrtab select.usrsel{min-width:4.6em}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.msg{padding:10px 14px;border-radius:10px;margin:10px 0}.msg.ok{background:var(--okBg);color:var(--ok)}.msg.warn{background:var(--warnBg);color:var(--warn)}.msg.err{background:#fde7e5;color:#8c1d18}
+.bad{color:var(--bad)}.mute{color:var(--mute)}
+.log li{margin:4px 0}
+.photo{max-width:100%;max-height:420px;border-radius:10px;border:1px solid var(--line)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.dlg .card{max-width:480px;width:100%}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}nav{margin-left:0;width:100%}nav a{padding:8px 10px;font-size:16px}}
+@media(max-width:600px){table{font-size:13px}header.top img{height:34px}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 2s ease-in-out infinite}@keyframes p{50%{opacity:.45}}}
+
+.notebar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}.notebar .note{margin:0}.notebar{margin:10px 0}
+.pdflink{font-weight:600;font-size:14px;color:var(--sea2)}
+.docs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.doc a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:inherit;text-decoration:none}
+.doc a:hover,.doc a:focus-visible{border-color:var(--sea2)}
+.doc .dt{font-size:13px;font-weight:600;color:var(--sea2);white-space:nowrap}.doc .go{font-weight:600;color:var(--sea2);white-space:nowrap}
+.docgroup{margin-top:16px}
+@media(max-width:600px){.doc a{grid-template-columns:minmax(0,1fr) auto}.doc .dt{grid-column:1/-1}}
+.regband{background:var(--soft)}
+.regband .wrap{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
+.regband h2{margin:0 0 4px}.regband p{margin:0}
+a.btnlink{display:inline-flex;align-items:center;font:600 16px Barlow,system-ui,sans-serif;border-radius:10px;border:1px solid var(--sea);color:var(--sea);background:#fff;padding:9px 16px;min-height:44px;text-decoration:none}
+a.btnlink.pri{background:var(--sea);color:#fff}
+a.btnlink:hover{filter:brightness(1.08)}
+
+.stagehead{display:flex;gap:28px;align-items:center}
+.stagehead .sh-main{flex:1;min-width:0}
+.stagelogo{flex:0 0 auto;margin:0;width:150px;text-align:center}
+.stagelogo img{display:block;width:130px;height:130px;margin:0 auto;object-fit:contain;mix-blend-mode:multiply}
+.stagelogo figcaption{margin-top:8px;font-size:13px;line-height:1.25;opacity:.8}
+@media (max-width:640px){.stagehead{align-items:flex-start;gap:12px}.stagelogo{width:64px}.stagelogo img{width:64px;height:64px}.stagelogo figcaption{display:none}}
+
+.notices{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.notices li{border-left:4px solid var(--sea);background:rgba(10,110,168,.06);padding:10px 14px;border-radius:6px}
+.notices .nt-meta{font-size:13px;opacity:.75;margin-bottom:2px}
+.notices p{margin:6px 0 4px}
+.notices li.nt-novo{border-left-color:#d9480f;background:rgba(217,72,15,.08)}.nt-tag{background:#d9480f;color:#fff;font-weight:700;font-size:11px;padding:1px 6px;border-radius:4px;opacity:1}.notices .nt-meta{font-weight:600}
+.sinais{margin:10px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card,#fff)}.sinais h2{margin:0 0 6px;font-size:1.05rem}
+.sinais.ativo{border-color:#d9822b;background:#fff7ec;box-shadow:0 0 0 2px rgba(217,130,43,.18)}
+.sin-para{font-weight:700;color:#b4540a;margin-top:2px}.sin-cls{gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}.sin-q{margin-top:10px}
+.sin{display:flex;gap:12px;align-items:center;padding:6px 0}.sin-cod{flex:0 0 auto;min-width:3.2em;text-align:center;padding:6px 10px;border-radius:8px;background:#0b3d5c;color:#fff;font-weight:700;letter-spacing:.02em}
+.sin>div:not(.sin-fl){flex:1}.sin-fl{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:4.2em}.sin-fl .sin-cod{min-width:0;padding:2px 8px;font-size:.8rem}.sinfls{display:inline-flex;flex-direction:column;gap:3px;vertical-align:middle}.sinhis .sinfls{flex-direction:row;margin-right:4px}.sinfl{display:block;border-radius:2px}.sin-prev{display:inline-flex;align-items:center;min-width:3.2em;justify-content:center}.sinhis{margin:6px 0 0;padding-left:1.1em}.sin-bt{display:flex;flex-direction:column;gap:6px}.sin-anul{text-decoration:line-through;opacity:.6}
+.sinwa{background:#0b6e4f;color:#fff;border:0;border-radius:6px;font-weight:600;font-size:13px;padding:6px 12px}
+.agenda{background:#eef6fb;border:1px solid #b9d7ea;border-radius:8px;padding:10px 14px;margin:10px 0}.agenda h3{margin:0 0 4px}.ag-dia{margin:8px 0 4px;font-weight:700}.ag-l{list-style:none;margin:0;padding:0;display:grid;gap:6px}.ag-l li{display:flex;gap:10px;align-items:baseline;background:#fff;border-radius:6px;padding:6px 10px}.ag-h{font-weight:800;font-size:18px;min-width:3.4em}.ag-s{background:#0a4d6e;color:#fff;border-radius:5px;padding:1px 8px;font-size:13px;flex:0 0 auto;max-width:38%}.ag-v{flex:1 1 0;min-width:0}.ag-v small{display:block;opacity:.7}
+.noticecard{margin:14px 0 18px}
+a.wabtn,.doc a.wabtn,.doc a.wabtn:hover{display:inline-block;margin-top:4px;padding:4px 10px;border-radius:6px;background:#0b6e4f;color:#fff;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.docln{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.doc.docln>a{flex:1 1 420px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.docln>a .go{margin-left:auto}.docbt{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-left:auto}.docbt .wabtn{margin:0}
+.docbt>*{box-sizing:border-box;height:36px;min-height:0!important;padding-top:0!important;padding-bottom:0!important;margin:0;display:inline-flex;align-items:center;justify-content:center}.docbt>a.wabtn{margin:0;display:inline-flex;height:36px}
+
+.linkbtn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;min-height:0}
+.loginband{padding-top:20px;padding-bottom:0}
+
+.loading{min-height:60vh;display:grid;place-items:center;font:600 18px Barlow,system-ui,sans-serif;color:#0b4a6e}
+.subtabs{display:flex;gap:4px;flex-wrap:wrap;margin:-2px 0 16px;border-bottom:2px solid var(--line)}
+.subtabs .tab{border:0;border-radius:8px 8px 0 0;background:transparent;min-height:40px;padding:6px 12px;border-bottom:4px solid transparent;margin-bottom:-2px}
+.subtabs .tab[aria-pressed=true]{background:transparent;color:var(--sea);border-bottom-color:var(--sea)}
+/* resposta visual ao carregar em qualquer botão */
+button,.btnlink,nav a,a.wabtn{-webkit-tap-highlight-color:transparent;transition:transform .12s,filter .12s,box-shadow .12s}
+button:not(:disabled):active,.btnlink:active,nav a:active,a.wabtn:active{transform:scale(.94);filter:brightness(.8);box-shadow:inset 0 3px 8px rgba(0,0,0,.35);transition:none}
+</style>
+</head>
+<body>
+<script>
+document.addEventListener('touchstart',function(){},{passive:true}); /* necessário para o :active no iPhone */
+</script>
+<div id="root"><div class="loading">A carregar o Campeonato do Algarve…</div></div>
+<script>
+window.GAS = { mod: 'cru' /* página dos cruzeiros: o app.js é o comum, do velaligeira */, modo: 'publico', api: 'https://script.google.com/macros/s/AKfycbzvX3U4sCaQrNhnQx5_oWqD-aSc7asEa3oZ8SXG_VVMo3feyjeriha7wPIUAaNEcgS_wg/exec',
+  cdn: 'https://dados.campeonato-algarve.workers.dev/' /* Worker «dados» no Cloudflare (conta campeonato.algarve): leituras públicas rápidas; vazio = lê direto do Google */ };
+(function () {
+  function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
+  /* app.js começa a descarregar já, em paralelo com os dados */
+  /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
+  var VERSAO = '20261216h';
+  var appUrl = '../velaligeira/app.js?v=' + VERSAO; /* app.js comum (repositório velaligeira): mudar a VERSAO aqui sempre que muda lá */
+  var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = appUrl; document.head.appendChild(pl);
+  /* Pedido ao servidor do Google com "pedidos de reserva": alguns pedidos ficam pendurados do lado
+     do Google sem nunca chegarem ao script. Se não houver resposta em 4 s, lança outro pedido em
+     paralelo (sem cancelar o primeiro) e usa o que chegar primeiro. Até 4 pedidos (0, 4, 9 e 16 s). */
+  /* fresco=true: lê direto do Google (dados acabados de gravar); senão a 1.ª tentativa vai ao Cloudflare e as reservas ao Google */
+  window.pedirGAS = function (api, prazoTotal, fresco) {
+    return new Promise(function (ok, falha) {
+      var feito = false, lancados = 0, falhas = 0, ctls = [], ESPERA = [0, 4000, 9000, 16000];
+      function fim() { feito = true; ctls.forEach(function (c) { if (c) try { c.abort(); } catch (e) {} }); }
+      function pedir() {
+        if (feito || lancados >= ESPERA.length) return;
+        lancados++;
+        var ctl = window.AbortController ? new AbortController() : null; ctls.push(ctl);
+        var base = (!fresco && GAS.cdn && lancados === 1) ? GAS.cdn : GAS.api;
+        fetch(base + '?api=' + api, { credentials: 'omit', cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+          .then(function (t) { JSON.parse(t); if (feito) return; fim(); ok(t); })
+          .catch(function (e) { if (feito) return; falhas++; if (lancados < ESPERA.length) pedir(); else if (falhas >= lancados) { fim(); falha(e); } });
+      }
+      ESPERA.forEach(function (ms, i) { setTimeout(function () { if (!feito && lancados <= i) pedir(); }, ms); });
+      setTimeout(function () { if (!feito) { fim(); falha(new Error('sem resposta')); } }, prazoTotal || 45000);
+    });
+  };
+  /* dados públicos SEM o histórico (o histórico vem à parte, só quando se abre «Histórico») */
+  function arrancar(t) {
+    var s = document.createElement('script'); s.type = 'application/json'; s.id = 'state'; s.textContent = t; document.body.appendChild(s);
+    var a = document.createElement('script'); a.id = 'app'; a.src = appUrl; document.body.appendChild(a);
+  }
+  function guardarCopia(t) { try { localStorage.setItem('ca_pub', JSON.stringify({ at: Date.now(), t: t })); } catch (e) {} }
+  /* Última cópia dos dados públicos guardada neste navegador. Só para quem não tem sessão iniciada
+     (quem gere lê sempre os dados do servidor). Os sinais em terra nunca vêm da cópia. */
+  var copia = null;
+  try {
+    var semSessao = !localStorage.getItem('ca_ses') && !sessionStorage.getItem('ca_ses');
+    var c = semSessao && JSON.parse(localStorage.getItem('ca_pub') || 'null');
+    if (c && c.t && Date.now() - c.at < 30 * 864e5) { var d = JSON.parse(c.t); if (d && Array.isArray(d.stages)) { delete d.sinais; copia = JSON.stringify(d); } }
+  } catch (e) { copia = null; }
+  var frescos = pedirGAS('publico');
+  frescos.then(guardarCopia, function () {});
+  if (copia) {
+    /* Mostra já a cópia; o app.js troca pelos dados do servidor quando chegarem (window.DADOS_FRESCOS). */
+    var barra = document.createElement('div'); barra.id = 'barraDados';
+    barra.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;background:rgba(20,40,70,.92);color:#fff;font:500 13px Barlow,sans-serif;padding:6px 14px;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none';
+    barra.textContent = 'A atualizar os dados…'; document.body.appendChild(barra);
+    window.DADOS_FRESCOS = frescos;
+    frescos.then(function () { barra.remove(); }, function () { barra.textContent = 'Sem ligação ao servidor: dados guardados neste dispositivo.'; });
+    arrancar(copia);
+    return;
+  }
+  var aviso = setTimeout(function () { erro('O servidor está a demorar a responder. A tentar de novo…'); }, 5000);
+  frescos.then(function (t) {
+    clearTimeout(aviso);
+    arrancar(t);
+  }).catch(function () {
+    clearTimeout(aviso);
+    erro('Não foi possível carregar os dados. Recarregue a página dentro de momentos.');
+  });
+})();
+</script>
+</body>
+</html>
