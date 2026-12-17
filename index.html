@@ -163,14 +163,14 @@ document.addEventListener('touchstart',function(){},{passive:true}); /* necessá
 </script>
 <div id="root"><div class="loading">A carregar o Campeonato do Algarve…</div></div>
 <script>
-window.GAS = { mod: 'cru' /* página dos cruzeiros: o app.js é o comum, do velaligeira */, modo: 'publico', api: 'https://script.google.com/macros/s/AKfycbzvX3U4sCaQrNhnQx5_oWqD-aSc7asEa3oZ8SXG_VVMo3feyjeriha7wPIUAaNEcgS_wg/exec',
+window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvolvimento) */, modo: 'publico', api: 'https://script.google.com/macros/s/AKfycbzvX3U4sCaQrNhnQx5_oWqD-aSc7asEa3oZ8SXG_VVMo3feyjeriha7wPIUAaNEcgS_wg/exec',
   cdn: 'https://dados.campeonato-algarve.workers.dev/' /* Worker «dados» no Cloudflare (conta campeonato.algarve): leituras públicas rápidas; vazio = lê direto do Google */ };
 (function () {
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261216p';
-  var appUrl = '../velaligeira/app.js?v=' + VERSAO; /* app.js comum (repositório velaligeira): mudar a VERSAO aqui sempre que muda lá */
+  var VERSAO = '20261217a';
+  var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
   var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = appUrl; document.head.appendChild(pl);
   /* Pedido ao servidor do Google com "pedidos de reserva": alguns pedidos ficam pendurados do lado
      do Google sem nunca chegarem ao script. Se não houver resposta em 4 s, lança outro pedido em
