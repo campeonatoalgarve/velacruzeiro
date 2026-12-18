@@ -300,7 +300,7 @@ function viewLogin(){
    <label class="f" style="margin-top:8px">Utilizador<input id="gasUser" autocomplete="username" autocapitalize="off"></label>
    <label class="f" style="margin-top:8px">Palavra-passe<input id="gasPass" type="password" autocomplete="current-password"></label>
    <div class="row" style="margin-top:12px;align-items:flex-start"><span style="display:flex;flex-direction:column;gap:10px;min-width:9em"><button class="pri" type="button" data-act="gasentrar">Entrar</button><button class="pri" type="button" data-act="atlnova">Criar conta</button></span><span style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px"><button type="button" class="linkbtn" data-act="recinicio">Esqueci-me da palavra-passe</button><button type="button" class="linkbtn" data-act="recuinicio">Esqueci-me do utilizador</button></span></div>
-   <p class="note" style="margin-top:16px"><b>Ainda não tem conta?</b> Carregue em «Criar conta» e use a sua licença desportiva e os seus dados pessoais.</p><p class="note">Treinador ou oficial? Crie primeiro a sua conta e, depois de entrar, peça o acesso em «Dados da conta».</p><p class="note">Clubes: peçam a conta à ARVS.</p></div></div></section>`; }
+   <p class="note" style="margin-top:16px"><b>Ainda não tem conta?</b> Carregue em «Criar conta» e use a sua licença desportiva e os seus dados pessoais.</p><p class="note">Treinador ou oficial? Crie primeiro a sua conta e, depois de entrar, peça o acesso em «Dados da conta».</p>${MOD==='cru'?'<p class="note">Navega em cruzeiros e não tem licença desportiva? Carregue em «Criar conta» e escolha «Atleta Cruzeiro».</p>':''}<p class="note">Clubes: peçam a conta à ARVS.</p></div></div></section>`; }
 /* Esqueci-me da palavra-passe: código de 6 algarismos enviado para o e-mail registado (válido 30 minutos) */
 function viewRecuperar(){ const R=V.rec, msg=R.msg?`<div class="msg ${R.msg[0]}">${esc(R.msg[1])}</div>`:'';
   const cab=`<section class="band"><div class="wrap"><h1>A minha conta</h1><div class="card" style="max-width:440px;margin-top:14px"><h2>${R.modo==='user'?'Nome de utilizador':'Nova palavra-passe'}</h2>`, fim='</div></div></section>';
@@ -340,7 +340,33 @@ function secContaU(){
    <label class="f" style="margin-top:4px;max-width:26em">Nova palavra-passe (mínimo 6)<input id="cuNova" type="password" autocomplete="new-password"></label>
    <div class="row" style="margin-top:12px"><button class="pri" data-act="contaugrav">Gravar</button></div><div id="cuMsg"></div></div>`; }
 /* Atleta: cria a sua conta. A L.D. e a data de nascimento têm de ser iguais às da inscrição (uma conta por L.D.). */
-function viewCriarConta(){ const f=ATL.nova||{}, v=k=>esc(f[k]||'');
+function viewCriarCru(){ const f=ATL.nova||{}, v=k=>esc(f[k]||'');
+  const inp=(k,lab,extra='')=>`<label class="f" style="margin-top:8px">${lab}<input data-an="${k}" value="${v(k)}" ${extra}></label>`;
+  return `<section class="band"><div class="wrap"><h1>A minha conta</h1><div class="card" style="max-width:480px;margin-top:14px"><h2>Criar conta de Atleta Cruzeiro</h2>
+   <p class="note">Para quem navega em cruzeiros e não tem licença desportiva. Com esta conta regista o seu barco, altera os dados, indica a tripulação e inscreve-se nas etapas. Só para maiores de 18 anos.</p>
+   <p class="note">Tem licença desportiva (vela ligeira, treinador ou oficial)? <button type="button" class="linkbtn" data-act="atlcrucom">Crie a conta com a licença</button>: fica a mesma conta para tudo.</p>
+   ${ATL.err?`<div class="msg err">${esc(ATL.err)}</div>`:''}
+   ${inp('nome','Nome completo * <span class="mute">(primeiro e último)</span>','maxlength="60" autocomplete="name"')}
+   ${inp('nasc','Data de nascimento *','type="date" max="'+hojeISO()+'"')}
+   ${inp('user','Nome de utilizador * <span class="mute">(3 a 30: letras sem acentos, números, . _ -)</span>','maxlength="30" autocapitalize="off" autocomplete="username"')}
+   ${inp('senha','Palavra-passe * <span class="mute">(pelo menos 6 caracteres)</span>','type="password" maxlength="100" autocomplete="new-password"')}
+   ${inp('senha2','Repita a palavra-passe *','type="password" maxlength="100" autocomplete="new-password"')}
+   ${inp('tel','Telefone','maxlength="30" inputmode="tel"')}
+   ${inp('email','Email * <span class="mute">(serve para recuperar a palavra-passe e para a ARVS lhe enviar mensagens)</span>','maxlength="80" type="email" autocomplete="email"')}
+   <input data-an="site" value="" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+   <div class="row" style="margin-top:12px"><button class="pri" type="button" data-act="atlcriarcru" ${ATL.busy?'disabled':''}>${ATL.busy?'A criar…':'Criar conta'}</button><button type="button" class="ghost" data-act="atlvoltar">Voltar</button></div></div></div></section>`; }
+async function atlCriarCru(){ const f={}; document.querySelectorAll('[data-an]').forEach(i=>f[i.dataset.an]=i.value.trim()); f.user=(f.user||'').toLowerCase();
+  ATL.nova={nome:f.nome,nasc:f.nasc,user:f.user,tel:f.tel,email:f.email}; ATL.err='';
+  if(!f.nome||!f.nasc||!f.user||!f.senha||!f.email){ ATL.err='Preencha o nome, a data de nascimento, o utilizador, a palavra-passe e o email.'; render(); return; }
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)){ ATL.err='O email não parece válido.'; render(); return; }
+  if(f.senha!==f.senha2){ ATL.err='As duas palavras-passe não são iguais.'; render(); return; }
+  delete f.senha2; ATL.busy=true; render();
+  try{ const r=JSON.parse(await gasCall('criarContaCruzeiro',f));
+    if(r.ok){ r.user=f.user; ATL.nova={}; V.atlNova=false; ATL.cruSem=false; gasSessao(r); sesGrav(r); V.sec='meus'; V.msg=['ok','Conta criada com o utilizador «'+f.user+'». Já pode registar o seu barco.']; }
+    else ATL.err=({nome2:'Escreva o nome completo (primeiro e último).',menor:'A conta de Atleta Cruzeiro é só para maiores de 18 anos.',limite:'Demasiados pedidos agora. Tente mais tarde ou fale com a ARVS.'})[r.code]||ATL_ERR[r.code]||('Não foi possível criar a conta ('+r.code+').'); }
+  catch(e){ ATL.err='Não foi possível criar a conta: '+String(e&&e.message||e); }
+  finally{ ATL.busy=false; render(); } }
+function viewCriarConta(){ if(MOD==='cru'&&ATL.cruSem!==false) return viewCriarCru(); const f=ATL.nova||{}, v=k=>esc(f[k]||'');
   const inp=(k,lab,extra='')=>`<label class="f" style="margin-top:8px">${lab}<input data-an="${k}" value="${v(k)}" ${extra}></label>`;
   return `<section class="band"><div class="wrap"><h1>A minha conta</h1><div class="card" style="max-width:480px;margin-top:14px"><h2>Criar conta</h2>
    <p class="note">É a conta de todos os que têm licença desportiva: atletas, treinadores e oficiais. Treinadores e oficiais pedem depois o acesso em «Dados da conta».</p>
@@ -2083,9 +2109,10 @@ function secMeusPedidos(M){ if(!JURI.full){ loadPedidos(); return '<p class="mut
 function secAtlConta(M){ const a=ATL.conta; if(!a){ loadConta(); return '<p class="mute">A carregar a conta…</p>'; }
   if(a.err) return `<div class="msg err">Não foi possível ler a conta (${esc(a.err)}).</div>`;
   const nasc=(M.length?nascOf(M[0].e):'')||a.nasc||'', pend=!!(CAP.atlEstado&&CAP.atlEstado!=='ok');
+  const cruCard=a.cru?cardCruLd():'';
   return `<div class="card" style="max-width:560px"><h2>Conta e contactos</h2>
    <input type="text" name="username" autocomplete="username" value="${esc(a.user)}" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
-   <div class="grid2"><div class="fld"><span>Utilizador</span><div>${esc(a.user)}</div></div>${pend?`<label class="fld"><span>Nome <span class="mute">(o primeiro nome fica)</span></span><input data-ac="nome" value="${esc(a.nome||CAP.me||'')}" maxlength="60" autocomplete="off"></label><span></span>`:''}<div class="fld"><span>Licença desportiva</span><div>${esc(a.ld)}</div></div><div class="fld"><span>Estado da conta</span><div>${esc(ATL_EST[a.estado||CAP.atlEstado||'ok'])}</div></div>
+   <div class="grid2"><div class="fld"><span>Utilizador</span><div>${esc(a.user)}</div></div>${pend?`<label class="fld"><span>Nome <span class="mute">(o primeiro nome fica)</span></span><input data-ac="nome" value="${esc(a.nome||CAP.me||'')}" maxlength="60" autocomplete="off"></label><span></span>`:''}<div class="fld"><span>Licença desportiva</span><div>${a.cru?'<span class="mute">Sem licença</span>':esc(a.ld)}</div></div><div class="fld"><span>Estado da conta</span><div>${a.cru?'Atleta Cruzeiro':esc(ATL_EST[a.estado||CAP.atlEstado||'ok'])}</div></div>
     <div class="fld"><span>Data de nascimento</span><div>${nasc?esc(fmtData(nasc)):'<span class="mute">—</span>'}</div></div><div class="fld"><span>Conta criada em</span><div>${esc(a.em||'')}</div></div>
     <label class="fld"><span>Telefone do atleta</span><input data-ac="tel" value="${esc(a.tel)}" maxlength="30" inputmode="tel" autocomplete="off"></label>
     <label class="fld"><span>Email * (para recuperar a palavra-passe)</span><input data-ac="email" value="${esc(a.email)}" maxlength="80" type="email" autocomplete="off"></label></div>
@@ -2097,10 +2124,10 @@ function secAtlConta(M){ const a=ATL.conta; if(!a){ loadConta(); return '<p clas
    <div class="grid2"><label class="fld"><span>Palavra-passe atual</span><input data-ac="senhaAtual" type="password" maxlength="100" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></label><span></span>
     <label class="fld"><span>Nova palavra-passe</span><input data-ac="senhaNova" type="password" maxlength="100" autocomplete="new-password"></label>
     <label class="fld"><span>Repita a nova</span><input data-ac="senhaNova2" type="password" maxlength="100" autocomplete="new-password"></label></div>
-   <div class="row" style="margin-top:12px"><button class="pri" data-act="atlconta">Gravar</button></div></div>`+cardAtlTreinador(a)+cardAtlOficial(a); }
+   <div class="row" style="margin-top:12px"><button class="pri" data-act="atlconta">Gravar</button></div></div>`+cruCard+cardAtlTreinador(a)+cardAtlOficial(a); }
 /* Atleta com 18 anos ou mais que começa a treinar: pede acesso de treinador com esta conta. Quando o clube valida, a conta passa a treinador (mesmo utilizador e palavra-passe) e mantém o «Eu, atleta». */
 function cardAtlTreinador(a){
-  if(MOD==='cru') return '';
+  if(MOD==='cru'||(a&&a.cru)) return '';
   if(!a||(a.estado||CAP.atlEstado||'ok')==='diferente') return '';
   const p=a.trPend, near='<div class="nearmsg" data-near="atltr"></div>';
   if(p) return `<div class="card" style="max-width:560px;margin-top:14px"><h2>Acesso de treinador</h2><p>Pedido enviado ao clube <b>${esc(clubName(p.clube))}</b> (${(p.classes||[]).map(c=>esc(trClsNome(c))).join(', ')})${p.at?', em '+esc(fmtData(String(p.at).slice(0,10))):''}. Falta o clube validar.</p>
@@ -2114,9 +2141,21 @@ function cardAtlTreinador(a){
    <div style="margin-top:8px"><b>Classes que treina</b><div style="margin-top:4px">${trClsBox('data-atrc',[])}</div></div>
    <label class="f" style="margin-top:8px;max-width:26em">Palavra-passe atual (para confirmar)<input id="atrPass" type="password" maxlength="100" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')"></label>
    <div class="row" style="margin-top:12px"><button class="pri" data-act="atltrped">Pedir acesso de treinador</button></div>${near}</div>`; }
+/* Atleta Cruzeiro: junta a licença desportiva à mesma conta. */
+function cardCruLd(){ return `<div class="card" style="max-width:560px;margin-top:14px"><h2>Tem licença desportiva?</h2>
+   <p class="note">Se tem (ou vier a ter) licença desportiva, junte-a a esta conta: continua a ser a mesma conta e os mesmos barcos. A data de nascimento da conta tem de ser igual à da inscrição, se já estiver inscrito na vela ligeira.</p>
+   <label class="f" style="margin-top:8px;max-width:20em">Licença desportiva<input id="cruLd" maxlength="20" inputmode="numeric" autocomplete="off"></label>
+   <div class="row" style="margin-top:12px"><button class="pri" data-act="atlcruld">Juntar a licença</button></div><div class="nearmsg" data-near="cruld"></div></div>`; }
+async function atlCruLd(){ const ld=((document.getElementById('cruLd')||{}).value||'').trim(); if(!ld){ V.msg=['err','Escreva a licença desportiva.']; render(); return; }
+  try{ const r=JSON.parse(await gasCall('contaCruzeiroLd',CAP.code||'',{ld}));
+    if(r.ok){ r.user=CAP.user||''; ATL.conta=null; gasSessao(r); sesGrav(r); V.msg=['ok','Licença juntada à conta.']; }
+    else V.msg=['err',({ld:'A licença desportiva deve ter só algarismos (até 12).',nasc:'A data de nascimento da conta não é igual à da inscrição com essa licença. Fale com o seu clube ou com a ARVS.',existe:'Já existe uma conta para essa licença desportiva.',temconta:'Essa licença já tem acesso à página como clube, treinador ou oficial. Entre com esse utilizador.',bloq:'Demasiadas tentativas. Espere uma hora.',jatem:'Esta conta já tem licença.'})[r.code]||('Não foi possível juntar a licença ('+r.code+').')]; }
+  catch(e){ V.msg=['err','Não foi possível juntar a licença: '+String(e&&e.message||e)]; }
+  render(); }
 /* Atleta com 18 anos ou mais pede acesso de oficial (CR e/ou CP); só a ARVS valida. Pode coexistir com o pedido de treinador. */
 const ofArea = p => [p.cr?'Comissão de Regatas':'',p.cp?'Comissão de Protestos':''].filter(Boolean).join(' e ');
 function cardAtlOficial(a){
+  if(a&&a.cru) return '';
   if(!a||(a.estado||CAP.atlEstado||'ok')==='diferente') return '';
   const p=a.ofPend, near='<div class="nearmsg" data-near="atlof"></div>';
   if(p) return `<div class="card" style="max-width:560px;margin-top:14px"><h2>Acesso de oficial</h2><p>Pedido enviado à ARVS: <b>${esc(ofArea(p))}</b>${p.at?', em '+esc(fmtData(String(p.at).slice(0,10))):''}. Falta a ARVS validar.</p>
@@ -3578,6 +3617,9 @@ document.addEventListener('click', async ev=>{
   if(a==='atlnova'){ V.atlNova=true; ATL.err=''; render(); return; }
   if(a==='atlvoltar'){ V.atlNova=false; ATL.err=''; render(); return; }
   if(a==='atlcriar'){ await atlCriar(); return; }
+  if(a==='atlcriarcru'){ await atlCriarCru(); return; }
+  if(a==='atlcrucom'){ ATL.cruSem=false; ATL.err=''; render(); return; }
+  if(a==='atlcruld'){ await atlCruLd(); return; }
   if(a==='atlsave'&&(isAthlete()||temAtleta())){ await atlGravarDados(); return; }
   if(a==='atlslist'&&(isAthlete()||temAtleta())){ V.near='atl'; await atlGravarInscricao(); return; }
   if(a==='atlconta'&&isAthlete()){ await atlGravarConta(); return; }
