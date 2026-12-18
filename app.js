@@ -2280,11 +2280,27 @@ function propRatAplicar(){
   const P=V.propRat; if(!P||!P.prop) return; propRatLerMarcas(); readEntryInputs(); lerPresCru(); let n=0, cdl=0;
   P.prop.forEach(p=>{ if(!p.sel||!P.ok[p.id]) return; const e=(S.entries[CLS_ORC]||[]).find(x=>x.id===p.id); if(!e||e.src==='manual') return; const c=p.sel;
     e.tot=String(c.tot); e.tod=String(c.tod); e.src='orc';
-    e.fonte={t:p.tipo,passo:p.passo||'',pais:c.pais,ref:c.ref,data:c.data,nome:c.nome,classe:c.classe};
+    e.fonte={t:p.tipo,passo:p.passo||c.passo||'',pais:c.pais,ref:c.ref,data:c.data,nome:c.nome,classe:c.classe}; if(p.tipo==='equiv') e.fonte.eq=String(p.eqq||'').slice(0,60);
     if(p.tipo==='proprio'){ e.open=false; if(c.cdl&&String(e.cdl||'')!==String(c.cdl)){ e.cdl=String(c.cdl); cdl++; } if(!e.anoC&&c.constr>1800) e.anoC=Math.round(c.constr); }
     n++; });
   V.propRat=null; V.msg=n?['warn',`${n} rating(s) aplicado(s)${cdl?` (CDL atualizado em ${cdl} barco(s) com certificado próprio)`:''}. Carregue em «Gravar inscritos» para guardar.`]:null; render();
 }
+async function propRatEquiv(id){
+  const P=V.propRat; if(!P||!P.prop) return; propRatLerMarcas(); readEntryInputs(); lerPresCru();
+  const inp=document.querySelector('[data-eqq="'+id+'"]'), q=String(inp&&inp.value||'').trim(), p=P.prop.find(x=>x.id===id); if(!p) return;
+  P.eqmsg=P.eqmsg||{};
+  if(q.length<3){ P.eqmsg[id]='Escreva o modelo (por exemplo «Beneteau First 36.7»).'; render(); return; }
+  P.eqmsg[id]='A procurar…'; render();
+  try{
+    const r=JSON.parse(await gasCall('propModelo',CAP.code||'',q));
+    if(!r.ok){ P.eqmsg[id]=PROP_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }
+    else if(!r.cand.length){ P.eqmsg[id]='Sem certificados de «'+q+'» nos ficheiros (últimos 5 anos).'; }
+    else{ p.eq=r.cand; p.eqq=q; p.eqaprox=!!r.aprox; p.eqi=0; p.sel=r.cand[0]; p.tipo='equiv'; p.passo=r.cand[0].passo; p.avisos=[]; P.ok[id]=true; delete P.eqmsg[id]; }
+  }catch(e){ P.eqmsg[id]=e instanceof SyntaxError?'O servidor ainda não tem esta função: é preciso atualizá-lo (Código.gs) e implementar de novo.':'Não foi possível pedir ao servidor.'; }
+  render();
+}
+document.addEventListener('change', ev=>{ const t=ev.target; if(!t||!t.dataset||!t.dataset.eqsel) return; const P=V.propRat, p=P&&P.prop&&P.prop.find(x=>x.id===t.dataset.eqsel); if(!p||!p.eq) return;
+  propRatLerMarcas(); readEntryInputs(); lerPresCru(); p.eqi=+t.value; p.sel=p.eq[p.eqi]; p.passo=p.sel.passo; render(); });
 function propRatPanel(){
   const P=V.propRat; if(!P) return '';
   const cab='<div class="card" style="margin-top:12px"><h3>Propor ratings</h3>', fim='<div class="row" style="margin-top:8px"><button class="ghost" data-act="proprat0">Fechar</button></div></div>';
@@ -2293,12 +2309,14 @@ function propRatPanel(){
   const ents=S.entries[CLS_ORC]||[], nome=id=>{ const e=ents.find(x=>x.id===id); return e?e.name:'?'; };
   const dest={POR:'Portugal',ESP:'Espanha',outra:'outra zona'};
   const lin=P.prop.map(p=>{ const c=p.sel, av=p.avisos.length?`<div class="mute" style="font-size:.9em">⚠ ${p.avisos.map(esc).join('; ')}</div>`:'';
-    if(!c) return `<tr><td class="stick"><b>${esc(nome(p.id))}</b></td><td colspan="5"><span class="mute">Nada encontrado nos ficheiros (últimos 5 anos). Procure no Sailor Services e insira o rating à mão.</span>${av}</td><td></td></tr>`;
-    const tipo=p.tipo==='proprio'?'Certificado próprio':`Mesmo modelo, ${dest[p.passo]||''}${p.cand.length>1?` (mais penalizante de ${p.cand.length})`:''}`;
-    return `<tr><td class="stick"><b>${esc(nome(p.id))}</b></td><td>${tipo}${av}</td><td>${esc(c.nome)} <span class="mute">${esc(c.classe)} · ${esc(c.pais)} · ${esc(c.tipo)} · ${esc(c.data)}</span></td><td>${esc(c.cdl==null?'':String(c.cdl).replace('.',','))}</td><td>${esc(String(c.tod).replace('.',','))}</td><td>${esc(String(c.tot).replace('.',','))}</td><td><input type="checkbox" data-prop="${esc(p.id)}" ${P.ok[p.id]?'checked':''} aria-label="aplicar a ${esc(nome(p.id))}"></td></tr>`; }).join('');
+    const eqc=`<td><input type="text" data-eqq="${esc(p.id)}" value="${esc(p.eqq||'')}" placeholder="ex.: Beneteau First 36.7" style="min-width:150px" aria-label="modelo equivalente de ${esc(nome(p.id))}"> <button class="ghost" data-act="propeq" data-id="${esc(p.id)}">Procurar</button>${P.eqmsg&&P.eqmsg[p.id]?`<div class="mute" style="font-size:.9em">${esc(P.eqmsg[p.id])}</div>`:''}</td>`;
+    if(!c) return `<tr><td class="stick"><b>${esc(nome(p.id))}</b></td><td colspan="5"><span class="mute">Nada encontrado nos ficheiros (últimos 5 anos). Pode procurar um modelo equivalente, ou procurar no Sailor Services e inserir o rating à mão.</span>${av}</td><td></td>${eqc}</tr>`;
+    const sel=p.tipo==='equiv'&&p.eq?`<select data-eqsel="${esc(p.id)}" aria-label="certificado equivalente">${p.eq.map((x,i)=>`<option value="${i}" ${i===p.eqi?'selected':''}>${esc(dest[x.passo]||'')}: ${esc(x.nome)} · ToT ${esc(String(x.tot).replace('.',','))}</option>`).join('')}</select>${p.eqaprox?'<div class="mute" style="font-size:.9em">⚠ sem modelo exatamente igual; são modelos de nome parecido</div>':''}`:'';
+    const tipo=p.tipo==='proprio'?'Certificado próprio':p.tipo==='equiv'?`Equivalente a «${esc(p.eqq)}», ${dest[p.passo]||''}${p.eq.length>1?` (do mais penalizante, ${p.eq.length} certificados)`:''}${sel}`:`Mesmo modelo, ${dest[p.passo]||''}${p.cand.length>1?` (mais penalizante de ${p.cand.length})`:''}`;
+    return `<tr><td class="stick"><b>${esc(nome(p.id))}</b></td><td>${tipo}${av}</td><td>${esc(c.nome)} <span class="mute">${esc(c.classe)} · ${esc(c.pais)} · ${esc(c.tipo)} · ${esc(c.data)}</span></td><td>${esc(c.cdl==null?'':String(c.cdl).replace('.',','))}</td><td>${esc(String(c.tod).replace('.',','))}</td><td>${esc(String(c.tot).replace('.',','))}</td><td><input type="checkbox" data-prop="${esc(p.id)}" ${P.ok[p.id]?'checked':''} aria-label="aplicar a ${esc(nome(p.id))}"></td>${eqc}</tr>`; }).join('');
   const fx=P.fontes.map(f=>`${esc(f.ficheiro)} (${f.n} certificados, ${esc(f.modif)})`).join('; ');
-  return cab+`<p class="note">Ordem do aditamento: certificado próprio e, sem ele, o mesmo modelo em Portugal, em Espanha e noutra zona (últimos 5 anos). Em cada passo vale o certificado mais penalizante (ToT mais alto). Só propõe: nada muda até aceitar e gravar. Vêm marcados os certificados próprios sem avisos; confirme os outros. Os certificados próprios passam o barco a «Certificado» e atualizam o CDL; o rating pelo modelo mantém o «ORC Open». Ficheiros: ${fx}.${P.manuais?` ${P.manuais} barco(s) com rating manual não entram.`:''}</p>
-   <div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Proposta</th><th>Certificado</th><th>CDL</th><th>ToD</th><th>ToT</th><th>Aplicar</th></tr></thead><tbody>${lin}</tbody></table></div>
+  return cab+`<p class="note">Ordem do aditamento: certificado próprio e, sem ele, o mesmo modelo em Portugal, em Espanha e noutra zona (últimos 5 anos). Em cada passo vale o certificado mais penalizante (ToT mais alto). Só propõe: nada muda até aceitar e gravar. Vêm marcados os certificados próprios sem avisos; confirme os outros. Os certificados próprios passam o barco a «Certificado» e atualizam o CDL; o rating pelo modelo (ou por «Modelo equivalente», que pode escrever em qualquer linha) mantém o «ORC Open». Ficheiros: ${fx}.${P.manuais?` ${P.manuais} barco(s) com rating manual não entram.`:''}</p>
+   <div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Proposta</th><th>Certificado</th><th>CDL</th><th>ToD</th><th>ToT</th><th>Aplicar</th><th>Modelo equivalente</th></tr></thead><tbody>${lin}</tbody></table></div>
    <div class="row" style="margin-top:8px"><button class="pri" data-act="propratok">Aplicar os marcados</button><button class="ghost" data-act="proprat0">Fechar</button></div></div>`;
 }
 function secInscritosCru(){
@@ -2306,7 +2324,7 @@ function secInscritosCru(){
   const st=stage(V.stage)||S.stages.filter(s=>!s.prova)[0], pres=st?(S.present[st.id]||{}):{};
   if(st&&V.stage!==st.id) V.stage=st.id;
   const podeInsc=e=>!!st&&(canStage(st)||canEntry(e));
-  const origem=e=>e.src==='manual'?'Manual':e.src==='orc'&&e.fonte?(e.fonte.t==='proprio'?`ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4))}`:`Modelo ${esc(e.fonte.nome||'')} (${esc(e.fonte.pais||'')})`):e.open?'ORC Open':'Certificado';
+  const origem=e=>e.src==='manual'?'Manual':e.src==='orc'&&e.fonte?(e.fonte.t==='proprio'?`ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4))}`:e.fonte.t==='equiv'?`Equivalente ${esc(e.fonte.eq||e.fonte.classe||'')} (${esc(e.fonte.pais||'')})`:`Modelo ${esc(e.fonte.nome||'')} (${esc(e.fonte.pais||'')})`):e.open?'ORC Open':'Certificado';
   return `${st?stageSelect(()=>true):''}<p class="note">${ents.length} barco(s) na base. ${isAdmin()?'Pode alterar todos.':'Pode alterar os barcos do seu clube.'} A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'O rating só é alterado pela ARVS e pelo clube organizador.'} A vela é facultativa (nem todos os barcos a têm). A marca e o modelo (por exemplo Elan e 333) servem para procurar certificados de barcos iguais. O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
    <div class="scroll"><table><thead><tr><th>Na etapa</th><th title="Facultativo">Vela</th><th class="stick">Barco</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th><th></th></tr></thead><tbody>
    ${ents.map(e=>{ const ed=canEntry(e), er=ed&&pr, v=(f,w)=>ed?`<input${w?` style="width:${w}"`:''} data-ent="${e.id}" data-f="${f}" value="${esc(e[f]||'')}">`:esc(e[f]||'');
@@ -3543,6 +3561,7 @@ document.addEventListener('click', async ev=>{
   if(a==='impcrurun'){ readEntryInputs(); lerPresCru(); const tx=document.getElementById('impCruTxt').value, pr=document.getElementById('impCruPres').checked; V.impCru=false; V.msg=['warn',importarCru(tx,pr)]; render(); return; }
   if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ if(e.fonte&&e.fonte.t==='proprio') e.open=true; delete e.tot; delete e.tod; delete e.src; delete e.fonte; } render(); return; }
   if(a==='proprat'){ readEntryInputs(); lerPresCru(); await propRatPedir(); return; }
+  if(a==='propeq'){ await propRatEquiv(t.dataset.id); return; }
   if(a==='proprat0'){ V.propRat=null; render(); return; }
   if(a==='propratok'){ propRatAplicar(); return; }
   if(a==='saveents'&&CRU){ readEntryInputs(); lerPresCru(); const L=S.entries[V.cls], mau=L.find(e=>!e.name||e.name==='NOVO BARCO'||['tot','tod'].some(f=>e[f]&&numRat(e[f])==null));
