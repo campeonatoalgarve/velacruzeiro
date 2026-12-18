@@ -2271,7 +2271,7 @@ function secInscritosCru(){
      const rt=(f)=>er?`<input class="small" data-ent="${e.id}" data-f="${f}" data-orig="${esc(fRat(e[f]))}" value="${esc(fRat(e[f]))}" inputmode="decimal">`:esc(fRat(e[f]))||'<span class="mute">—</span>';
      return `<tr><td><input type="checkbox" data-pres="${e.id}" ${pres[e.id]?'checked':''} ${podeInsc(e)?'':'disabled'} aria-label="inscrito na etapa"></td>
      <td>${v('sail','5em')}</td><td class="stick">${v('name','12em')}</td><td>${v('marca','8em')}</td><td>${v('modelo','8em')}</td><td>${v('skipper','11em')}</td>
-     <td>${isAdmin()?`<select data-ent="${e.id}" data-f="club">${S.clubs.map(k=>`<option value="${k.code}" ${k.code===e.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select>`:esc(e.club)}</td>
+     <td>${isAdmin()?`<select data-ent="${e.id}" data-f="club">${e.club?'':'<option value="" selected>—</option>'}${S.clubs.map(k=>`<option value="${k.code}" ${k.code===e.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select>`:esc(e.club)}</td>
      <td>${v('anoC','4em')}</td><td>${v('cdl','4em')}</td>
      <td><input type="checkbox" data-ent="${e.id}" data-f="sb" ${e.sb?'checked':''} ${ed?'':'disabled'} aria-label="Sportboat"></td>
      <td><input type="checkbox" data-ent="${e.id}" data-f="cert" ${e.open?'':'checked'} ${er?'':'disabled'} aria-label="com certificado"></td>
