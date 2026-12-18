@@ -2405,6 +2405,36 @@ async function propRatEquiv(id){
 }
 document.addEventListener('change', ev=>{ const t=ev.target; if(!t||!t.dataset||!t.dataset.eqsel) return; const P=V.propRat, p=P&&P.prop&&P.prop.find(x=>x.id===t.dataset.eqsel); if(!p||!p.eq) return;
   V.msg=null; propRatLerMarcas(); readEntryInputs(); lerPresCru(); p.eqi=+t.value; p.sel=p.eq[p.eqi]; p.passo=p.sel.passo; render(); });
+/* ---------- Mensagem aos donos dos barcos (e-mail pelo servidor; ARVS e clube organizador) ---------- */
+const MD_ERROS={ denied:'Sem permissão (só a ARVS e o clube organizador).', vazio:'Escreva o assunto e a mensagem.', muitos:'Demasiados destinatários de uma vez (máximo 80). Envie por partes.', erro:'Pedido inválido.' };
+function msgDonosPanel(){
+  const M=V.msgDonos; if(!M) return '';
+  const st=stage(V.stage), pres=st?(S.present[st.id]||{}):{}, n=(S.entries[CLS_ORC]||[]).filter(e=>pres[e.id]).length;
+  let res='';
+  if(M.err) res=`<p class="note" style="color:#b42318">${esc(M.err)}</p>`;
+  else if(M.res){ const r=M.res; res=`<p class="note"><b>${r.enviados}</b> e-mail(s) enviado(s)${r.falhas?`, <b>${r.falhas}</b> falharam`:''}. `+(r.semDono.length?`Sem conta associada (não recebem): ${esc(r.semDono.join(', '))}. `:'')+(r.semEmail.length?`Sem e-mail da conta ou tripulação: ${esc(r.semEmail.join(', '))}.`:'')+'</p>'; }
+  return `<div class="card" style="margin-top:12px"><h3>Mensagem aos donos dos barcos</h3>
+   <p class="note">Segue por e-mail para a conta do dono de cada barco inscrito nesta etapa (${n} barco(s)) e, em cópia, para os tripulantes com e-mail no contacto. Barcos sem conta associada não recebem.</p>
+   <label class="fld"><span>Assunto</span><input data-md="assunto" maxlength="120" value="${esc(M.assunto||'')}"></label>
+   <label class="fld"><span>Mensagem</span><textarea data-md="texto" rows="5" maxlength="4000">${esc(M.texto||'')}</textarea></label>
+   <label><input type="checkbox" data-md="soPend" ${M.soPend?'checked':''}> Só os barcos com rating pendente</label>
+   ${res}
+   <div class="row" style="margin-top:8px"><button class="pri" data-act="mdonosok" ${M.busy?'disabled':''}>${M.busy?'A enviar…':'Enviar'}</button><button class="ghost" data-act="mdonos0">Fechar</button></div></div>`;
+}
+document.addEventListener('input', ev=>{ const t=ev.target; if(t&&t.dataset&&t.dataset.md&&V.msgDonos){ V.msgDonos[t.dataset.md]=t.type==='checkbox'?t.checked:t.value; } });
+document.addEventListener('change', ev=>{ const t=ev.target; if(t&&t.dataset&&t.dataset.md==='soPend'&&V.msgDonos){ V.msgDonos.soPend=t.checked; } });
+async function msgDonosEnviar(){
+  const M=V.msgDonos, st=stage(V.stage); if(!M||!st||M.busy) return;
+  if(!(M.assunto||'').trim()||(M.texto||'').trim().length<3){ M.err=MD_ERROS.vazio; render(); return; }
+  askConfirm('Enviar esta mensagem por e-mail aos donos dos barcos inscritos nesta etapa?',async()=>{
+    M.busy=true; M.err=''; M.res=null; render();
+    try{
+      const r=JSON.parse(await gasCall('mensagemBarcos',CAP.code,st.id,JSON.stringify({assunto:M.assunto,texto:M.texto,soPend:!!M.soPend})));
+      if(r.ok) M.res=r; else M.err=MD_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').');
+    }catch(e){ M.err=e instanceof SyntaxError?'O servidor ainda não tem esta função: é preciso atualizá-lo (Código.gs) e implementar de novo.':'Não foi possível enviar: '+String(e&&e.message||e); }
+    M.busy=false; render();
+  });
+}
 function propRatPanel(){
   const P=V.propRat; if(!P) return '';
   const cab='<div class="card" style="margin-top:12px"><h3>Propor ratings</h3>', fim='<div class="row" style="margin-top:8px"><button class="ghost" data-act="proprat0">Fechar</button></div></div>';
@@ -2443,7 +2473,8 @@ function secInscritosCru(){
      <td>${er&&(e.src==='manual'||e.src==='orc')?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o rating deste barco">${e.src==='orc'?'Limpar rating':'Limpar manual'}</button>`:''}${ed?`<button class="sm ghost" data-act="delent" data-id="${e.id}">Retirar</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
    <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo barco</button><button data-act="impcru">Importar lista</button>${pr&&CAP.gas&&CAP.code?'<button data-act="proprat" title="Propõe o rating a partir dos ficheiros ORC guardados no Drive">Propor ratings</button>':''}<button class="pri" data-act="saveents">Gravar inscritos</button></div>
-   ${propRatPanel()}
+   ${pr&&CAP.gas&&CAP.code?'<div class="row" style="margin-top:8px"><button class="ghost" data-act="mdonos" title="Escreve uma mensagem por e-mail aos donos (e tripulações) dos barcos inscritos nesta etapa">Enviar mensagem aos donos</button></div>':''}
+   ${propRatPanel()}${msgDonosPanel()}
    ${V.impCru?`<div class="card" style="margin-top:12px"><h3>Importar lista de barcos</h3><p class="note">Cole linhas com colunas separadas por tabulação (copiadas do Excel), por esta ordem: <b>Vela, Barco, Marca, Modelo, Timoneiro, Clube, Ano, CDL</b>. A vela, a marca, o modelo, o timoneiro, o clube, o ano e o CDL podem ficar vazios. Os barcos entram como «ORC Open» e sem rating. Barcos com o mesmo nome (e clube) que já existem são ignorados. Depois carregue em «Gravar inscritos».</p><textarea id="impCruTxt" rows="8" style="width:100%"></textarea><label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="impCruPres"> Inscrever também em ${st?esc(st.name):'—'}</label><div class="row" style="margin-top:8px"><button class="pri" data-act="impcrurun">Importar</button><button class="ghost" data-act="impcru">Fechar</button></div></div>`:''}`;
 }
 
@@ -3678,6 +3709,9 @@ document.addEventListener('click', async ev=>{
   if(a==='bcdel'){ askConfirm('Deixar de ter este barco na sua conta? O barco continua na lista de inscritos e nas etapas, mas deixa de estar ligado a si e a tripulação que indicou é apagada. Pode voltar a associá-lo mais tarde.',async()=>{ V.msg=null; BC.err=''; try{ const r=JSON.parse(await gasCall('barcoApagar',CAP.code,t.dataset.id)); if(r.ok){ BC.list=null; V.msg=['ok','O barco deixou de estar na sua conta (continua na lista de inscritos).']; if(!DIRTY) await recarregarEstado(); } else BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }catch(e){ BC.err='Não foi possível falar com o servidor.'; } if(BC.list===null) bcCarregar(); else render(); }); return; }
   if(a==='propeq'){ await propRatEquiv(t.dataset.id); return; }
   if(a==='proprat0'){ V.propRat=null; render(); return; }
+  if(a==='mdonos'){ V.msgDonos=V.msgDonos||{assunto:'',texto:'',soPend:false}; render(); return; }
+  if(a==='mdonos0'){ V.msgDonos=null; render(); return; }
+  if(a==='mdonosok'){ await msgDonosEnviar(); return; }
   if(a==='propratok'){ propRatAplicar(); return; }
   if(a==='saveents'&&CRU){ readEntryInputs(); lerPresCru(); const L=S.entries[V.cls], mau=L.find(e=>!e.name||e.name==='NOVO BARCO'||['tot','tod'].some(f=>e[f]&&numRat(e[f])==null));
     if(mau){ V.msg=['err',`Barco «${mau.name||mau.sail||'sem nome'}»: preencha o nome do barco (a vela é facultativa) e use números no rating (ex.: 1,0090 e 594,7).`]; render(); return; }
