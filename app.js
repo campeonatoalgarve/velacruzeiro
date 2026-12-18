@@ -425,7 +425,7 @@ function sesGrav(r){ try{ let at=0; try{ at=(JSON.parse(localStorage.getItem('ca
     if(!at||Date.now()-at>SES_H) at=Date.now();
     localStorage.setItem('ca_ses',JSON.stringify({at:at,r:r})); }catch(e){} }
 function sesApagar(){ try{ localStorage.removeItem('ca_ses'); sessionStorage.removeItem('ca_ses'); }catch(e){} }
-function gasSessao(r){ OFPV=null; STF.f=null; STF.ins=null; STF.msg=null; V.vista=''; V.minha=false; TR.minha=null; NASC.m=null; ATL.ins=null; setTimeout(loadNasc,0); CAP.user=r.user||''; CAP.code=r.token; CAP.me=r.nome; CAP.etapa=r.etapa||''; CAP.nom=r.nomeacoes||{}; CAP.tcls=r.classes||[]; CAP.ldConta=r.ld||''; CAP.atlEstado=r.estado||''; CAP.ld=(r.tipo==='atleta'&&r.estado&&r.estado!=='ok')?'':(r.ld||''); ATL.conta=null; CONF.c=null; CONF.err=''; setTimeout(loadConf,0); if(r.tipo==='chegadas'){ V.role='chegadas'; V.club=null; V.sec='chegadas'; V.stage=CAP.etapa; } else if(r.tipo==='juiz'){ V.role='juiz'; V.club=null; V.sec='juri'; } else if(r.tipo==='atleta'){ V.role='athlete'; V.club=null; } else if(r.tipo==='treinador'){ V.role='coach'; V.club=r.clube; } else if(r.clube==='ARVS'){ V.role='admin'; V.club='ARVS'; } else { V.role='club'; V.club=r.clube; } }
+function gasSessao(r){ try{ BC.list=null; BC.f=null; BC.err=''; }catch(e){} OFPV=null; STF.f=null; STF.ins=null; STF.msg=null; V.vista=''; V.minha=false; TR.minha=null; NASC.m=null; ATL.ins=null; setTimeout(loadNasc,0); CAP.user=r.user||''; CAP.code=r.token; CAP.me=r.nome; CAP.etapa=r.etapa||''; CAP.nom=r.nomeacoes||{}; CAP.tcls=r.classes||[]; CAP.ldConta=r.ld||''; CAP.atlEstado=r.estado||''; CAP.ld=(r.tipo==='atleta'&&r.estado&&r.estado!=='ok')?'':(r.ld||''); ATL.conta=null; CONF.c=null; CONF.err=''; setTimeout(loadConf,0); if(r.tipo==='chegadas'){ V.role='chegadas'; V.club=null; V.sec='chegadas'; V.stage=CAP.etapa; } else if(r.tipo==='juiz'){ V.role='juiz'; V.club=null; V.sec='juri'; } else if(r.tipo==='atleta'){ V.role='athlete'; V.club=null; } else if(r.tipo==='treinador'){ V.role='coach'; V.club=r.clube; } else if(r.clube==='ARVS'){ V.role='admin'; V.club='ARVS'; } else { V.role='club'; V.club=r.clube; } }
 /* Datas de nascimento completas: só com sessão iniciada (nascimentos.json na pasta privada do Drive).
    O estado público (estado.json) só tem o ano. Chave: licença desportiva; sem licença, 'id:'+id do inscrito. */
 const NASC={m:null,busy:false};
@@ -1754,7 +1754,7 @@ function viewClubes(){
   if(!isAdmin()&&temIRtab()) tabs.push(['ir','Instruções de Regata']);
   if(!isAdmin()&&temAvctab()) tabs.push(['avc','Avisos aos concorrentes']);
   if(isAdmin()){ tabs.push(['admin','Administração']); if(CAP.gas) tabs.push(['users','Utilizadores']); }
-  if(temAtleta()) tabs.push(['eu','Eu, atleta']);
+  if(temAtleta()) tabs.push(['eu',EU_TXT()]);
   const myStages=S.stages.filter(canRes);
   if(!myStages.some(s=>s.id===V.stage) && myStages.length && ['chegadas'].includes(V.sec)) V.stage=myStages[0].id;
   const _pr=[..._reg]; if(temAnteriores()) _pr.push(['anteriores','Inscrição rápida']); _pr.push(['inscritos','Inscritos']); if(CAP.gas) _pr.push(['conf','Confirmação de inscrições']);
@@ -1771,7 +1771,7 @@ function viewClubes(){
     const rowsAdm=[['Administração',[['admin','Acessos'],['adm_rk','Rankings'],['adm_cal','Calendário e regras'],['adm_cls','Classes e escalões'],['adm_docs','Links, documentos e PDFs'],['adm_avisos','Quadro de avisos'],...(g?[['users','Utilizadores'],['adm_epoca','Fechar época']]:[])]]];
     grupos=[['clubes','Clubes','inscritos',rowsClube],['cr','Comissão de Regatas',g?'cr_ped':'cr_chegadas',linhasCom('cr_',true,false,true)],
       ...(g?[['cp','Comissão de Protestos','cp_ped',linhasCom('cp_',false,true,true)]]:[]),['adm','Administração','admin',rowsAdm]];
-    if(temAtleta()) grupos.push(['eu','Eu, atleta','eu',[['Eu, atleta',[['eu','Eu, atleta']]]]]);
+    if(temAtleta()) grupos.push(['eu',EU_TXT(),'eu',[[EU_TXT(),[['eu',EU_TXT()]]]]]);
     const temK=([,,,r])=>r.some(([,l])=>l.some(([k])=>k===V.sec));
     if(!grupos.some(temK)) V.sec='admin';
     const ga=grupos.find(temK);
@@ -1787,7 +1787,7 @@ function viewClubes(){
   else if(V.sec==='avc'&&temAvctab()) body=secAvc(); else if(V.sec==='ir'&&temIRtab()) body=secIR(); else if(V.sec==='sinais') body=secSinais(); else if(V.sec==='chegadas') body=secChegadas(); else if(V.sec==='presencas') body=secPresencas(); else if(V.sec==='inscritos') body=secInscritos(); else if(V.sec==='conf') body=secConfirma(); else if(V.sec==='online') body=secOnline(); else if(V.sec==='docsp') body=secDocsDaEtapa(canDocs); else if(V.sec==='juri') body=cardNomeacoes(true)+secJuriGest(()=>true,false,undefined,true); else if(V.sec==='users'&&isAdmin()) body=secOficPend()+secUsers(); else body=secAdmin('acessos');
   return `<section class="band"><div class="wrap"><h1>A minha conta</h1><p class="note" style="margin-bottom:14px">${isAdmin()?'Administração ARVS':'Clube: '+esc(clubName(V.club))}${fotoOn()?'':' · leitura de fotografias indisponível nesta vista'}</p>
    ${V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}${com?'':draftBanner()}
-   ${grupos?`<div class="tabs" role="group" aria-label="Grupo">${grupos.map(([,n,def,r])=>`<button class="tab" data-sec="${def}" aria-pressed="${r.some(([,l])=>l.some(([k])=>k===V.sec))}">${n}</button>`).join('')}</div>${subtabs}${comSt&&S.stages.length>1?stageSelect(()=>true):''}${linhas?tabRows(linhas,V.sec):''}`:tabRows(rowsClube,V.sec,temAtleta()?[['eu','Eu, atleta']]:[])}${body}</div></section>`;
+   ${grupos?`<div class="tabs" role="group" aria-label="Grupo">${grupos.map(([,n,def,r])=>`<button class="tab" data-sec="${def}" aria-pressed="${r.some(([,l])=>l.some(([k])=>k===V.sec))}">${n}</button>`).join('')}</div>${subtabs}${comSt&&S.stages.length>1?stageSelect(()=>true):''}${linhas?tabRows(linhas,V.sec):''}`:tabRows(rowsClube,V.sec,temAtleta()?[['eu',EU_TXT()]]:[])}${body}</div></section>`;
 }
 /* Separadores de uma comissão (CR e/ou CP). A conta de oficial usa-os sem prefixo; a ARVS com «cr_» ou «cp_».
    Assim a ARVS vê sempre os mesmos separadores que a comissão. */
@@ -1809,7 +1809,7 @@ function corpoCom(st,n,com){
   if(n==='insc') return `<div class="card"><h2>Atletas inscritos</h2><p class="note">Só para consulta. A data de nascimento completa só se vê com sessão iniciada.</p>${clsTabs(V.cls,'data-cls',usaCls(classesDe(st)))}${tabAtletasLeitura(V.cls)}</div>`;
   return secJuriGest(so,true,com)+(com&&JURI.full&&!JURI.full.err?cardAvisosWa(juriStage(st.id)):''); }
 /* Uma conta pode ter vários papéis (oficial, treinador, atleta): a barra «Vista» escolhe qual se mostra, cada um com as suas opções */
-const papeis = () => { const P=[]; if(V.role==='juiz'||(V.role==='coach'&&Object.keys(CAP.nom||{}).length>0)) P.push(['oficial','Oficial']); if(V.role==='coach'||V.role==='juiz') P.push(['treinador','Treinador']); if(temAtleta()) P.push(['atleta','Atleta']); return P; };
+const papeis = () => { const P=[]; if(V.role==='juiz'||(V.role==='coach'&&Object.keys(CAP.nom||{}).length>0)) P.push(['oficial','Oficial']); if(V.role==='coach'||V.role==='juiz') P.push(['treinador','Treinador']); if(temAtleta()) P.push(['atleta',MOD==='cru'?'Atleta Cruzeiro':'Atleta']); return P; };
 const rolBar = P => `<div class="tabs" role="group" aria-label="Vista" style="margin-bottom:12px"><span class="mute" style="align-self:center;margin-right:8px;font-weight:700">Vista:</span>${P.map(([k,l])=>`<button class="tab" data-vista="${k}" aria-pressed="${k===V.vista}">${l}</button>`).join('')}</div>`;
 function viewTreinReq(){ return `<section class="band"><div class="wrap"><h1>Treinador</h1><p class="note" style="margin-bottom:14px">${esc(CAP.me||'')}</p>${V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}${secTreinMeu()}</div></section>`; }
 function viewTreinador(){
@@ -1883,7 +1883,8 @@ function mudaVela(e,v){ if(!v||v===e.sail) return; e.sailHist=e.sailHist||{}; S.
    vê os pedidos que o envolvem e entrega pedidos sem pôr a data de nascimento. A L.D. e a data de nascimento não se alteram aqui. */
 const isAthlete = () => V.role==='athlete';
 /* Utilizadores da tabela (clube, treinador, oficial) com L.D. são também atletas: separador «Eu, atleta» com os seus dados, mesmo login. */
-const temAtleta = () => !isAthlete() && V.role!=='public' && !!String(CAP.ld||'').trim() && minhasEnts().length>0;
+const temAtleta = () => MOD==='cru' ? (!isAthlete() && V.role!=='public' && V.role!=='chegadas' && !!CAP.code) : (!isAthlete() && V.role!=='public' && !!String(CAP.ld||'').trim() && minhasEnts().length>0);
+const EU_TXT = () => MOD==='cru'?'Os meus barcos':'Eu, atleta';
 const velaN = v => String(v||'').toUpperCase().replace(/POR|[\s\-–.]/g,'').replace(/^0+(?=\d)/,'');
 const ATL={conta:null,busy:false,nova:{},err:'',ins:null};
 const ldN = v => String(v==null?'':v).replace(/\D/g,'').replace(/^0+(?=\d)/,'');
@@ -1967,7 +1968,61 @@ function viewAtletaPendente(){ const e=CAP.atlEstado&&CAP.atlEstado!=='ok'?CAP.a
   return `<section class="band"><div class="wrap"><h1>A minha conta</h1><p class="note" style="margin-bottom:14px">Atleta · ${esc(CAP.me||'')} · L.D. ${ld} · <b>conta ${e==='diferente'?'bloqueada':'por ativar'}</b></p>
    ${V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}<div class="msg ${e==='diferente'?'err':'warn'}">${txt} Até lá vê o mesmo que o público: não pode ver os seus dados privados, inscrever-se nas etapas nem entregar pedidos com a conta.</div>${e==='semins'?cardInscreverMe():''}
    <div class="tabs" role="group" aria-label="Secção"><button class="tab" data-sec="conta" aria-pressed="true">Conta e contactos</button></div>${secAtlConta([])}</div></section>`; }
+/* ---------- Os meus barcos (cruzeiros): a conta cria e gere os seus barcos e a tripulação ----------
+   O barco (dados públicos) vai para a base de barcos; o dono e a tripulação (datas de nascimento, contactos, camisolas) ficam só no servidor, em ficheiro privado.
+   O dono altera dados e tripulação, nunca o rating: se houver certificado ORC do barco, o rating aparece logo; senão fica «pendente» (ORC Open). */
+const BC={busy:false,list:null,etapas:[],err:'',edit:null,f:null};
+const BC_ERROS={denied:'Sem permissão.',nome:'Escreva o nome do barco.',emuso:'Este barco está inscrito numa etapa que já tem regatas: fale com a organização.',fechada:'Esta etapa já tem regatas: a inscrição é feita pela organização.',etapa:'Etapa inválida.',busy:'O servidor está ocupado. Tente outra vez.',erro:'Pedido inválido.'};
+const BC_CAM=['','XS','S','M','L','XL','XXL','XXXL'];
+async function bcCarregar(){ if(BC.busy||!CAP.code) return; BC.busy=true; BC.err='';
+  try{ const r=JSON.parse(await gasCall('barcosMeus',CAP.code)); if(r.ok){ BC.list=r.barcos; BC.etapas=r.etapas; BC.clubes=r.clubes; } else { BC.list=[]; BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); } }
+  catch(e){ BC.list=[]; BC.err=e instanceof SyntaxError?'O servidor ainda não tem esta função: é preciso atualizá-lo (Código.gs) e implementar de novo.':'Não foi possível falar com o servidor.'; }
+  BC.busy=false; render(); }
+function bcNovoF(b){ return b?{id:b.e.id,name:b.e.name||'',sail:b.e.sail||'',marca:b.e.marca||'',modelo:b.e.modelo||'',skipper:b.e.skipper||'',club:b.e.club||'',anoC:b.e.anoC||'',cdl:String(b.e.cdl||'').replace('.',','),crew:(b.crew||[]).map(c=>Object.assign({},c))}:{name:'',sail:'',marca:'',modelo:'',skipper:'',club:'',anoC:'',cdl:'',crew:[]}; }
+function bcLer(){ const F=BC.f; if(!F) return;
+  document.querySelectorAll('[data-bc]').forEach(i=>{ F[i.dataset.bc]=i.value; });
+  document.querySelectorAll('[data-bcc]').forEach(i=>{ const [k,f]=i.dataset.bcc.split('|'); if(F.crew[+k]) F.crew[+k][f]=i.value; }); }
+function bcRating(e){ if(e.src==='orc'&&e.fonte) return e.fonte.t==='proprio'?`Certificado ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4))}`:e.fonte.t==='equiv'?`Equivalente a ${esc(e.fonte.eq||e.fonte.classe||'')}`:`Pelo modelo ${esc(e.fonte.nome||'')}`; if(e.src==='manual') return 'Rating manual'; return '<span class="badge b-prov">rating pendente</span> <span class="mute">(ORC Open até a ARVS ou a organização atribuírem o rating)</span>'; }
+function bcForm(){ const F=BC.f, inp=(k,t,x)=>`<label class="fld"><span>${t}</span><input data-bc="${k}" value="${esc(F[k]||'')}" ${x||''}></label>`;
+  const CL=(BC.clubes||S.clubs||[]);
+  return `<div class="card"><h2>${F.id?'Alterar o barco':'Novo barco'}</h2>
+   <div class="grid2">${inp('name','Nome do barco *','maxlength="60"')}${inp('sail','Número de vela <span class="mute">(facultativo)</span>','maxlength="20"')}${inp('marca','Marca','maxlength="40"')}${inp('modelo','Modelo','maxlength="40"')}${inp('skipper','Skipper','maxlength="60"')}
+    <label class="fld"><span>Clube</span><select data-bc="club"><option value="">sem clube</option>${CL.map(k=>`<option value="${esc(k.code)}" ${k.code===F.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select></label>
+    ${inp('anoC','Ano de construção','inputmode="numeric" maxlength="4"')}${inp('cdl','CDL <span class="mute">(comprimento, se souber)</span>','inputmode="decimal" maxlength="7"')}</div>
+   <p class="note">O rating não se escreve aqui: se houver certificado ORC deste barco para o ano, aparece logo; senão fica «pendente» e o barco compete em ORC Open até a ARVS ou a organização atribuírem o rating.</p>
+   <h3 style="margin-top:14px">Tripulação</h3><p class="note">Estes dados são privados: só o dono do barco e a ARVS os veem.</p>
+   ${F.crew.length?`<div class="scroll"><table><thead><tr><th>Nome</th><th>Data de nascimento</th><th>L.D. <span class="mute">(se tiver)</span></th><th>Contacto</th><th>Camisola</th><th>Função</th><th></th></tr></thead><tbody>${F.crew.map((c,i)=>`<tr>
+     <td><input data-bcc="${i}|nome" value="${esc(c.nome||'')}" maxlength="60" style="width:11em"></td><td><input type="date" data-bcc="${i}|nasc" value="${esc(c.nasc||'')}" max="${hojeISO()}"></td>
+     <td><input data-bcc="${i}|ld" value="${esc(c.ld||'')}" maxlength="12" inputmode="numeric" style="width:6em"></td><td><input data-bcc="${i}|contacto" value="${esc(c.contacto||'')}" maxlength="80" style="width:11em"></td>
+     <td><select data-bcc="${i}|camisola">${BC_CAM.map(x=>`<option value="${x}" ${x===(c.camisola||'')?'selected':''}>${x||'—'}</option>`).join('')}</select></td><td><input data-bcc="${i}|funcao" value="${esc(c.funcao||'')}" maxlength="30" style="width:8em"></td>
+     <td><button class="ghost" data-act="bccrewdel" data-i="${i}" aria-label="retirar tripulante">Retirar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Ainda sem tripulantes.</p>'}
+   <div class="row" style="margin-top:8px"><button data-act="bccrewadd">+ Tripulante</button></div>
+   ${BC.err?`<div class="msg err">${esc(BC.err)}</div>`:''}
+   <div class="row" style="margin-top:12px"><button class="pri" data-act="bcsave" ${BC.busy?'disabled':''}>${BC.busy?'A gravar…':'Gravar o barco'}</button><button class="ghost" data-act="bccancel">Cancelar</button></div></div>`; }
+function bcCard(b){ const e=b.e, ent=(BC.etapas||[]).map(st=>{ const on=!!b.pres[st.id]; return `<div class="row" style="align-items:center;gap:8px;margin:4px 0"><span style="min-width:12em">${esc(st.name)} <span class="mute">${esc(st.dates||'')}</span></span>${on?'<span class="badge">inscrito</span>':'<span class="badge b-prov">não inscrito</span>'}<button class="${on?'ghost':'pri'}" data-act="bcet" data-id="${esc(e.id)}" data-st="${esc(st.id)}" data-on="${on?0:1}" ${st.aberta?'':'disabled title="Esta etapa já tem regatas: a inscrição é feita pela organização."'}>${on?'Retirar da etapa':'Inscrever na etapa'}</button></div>`; }).join('');
+  const rt=e.tot?` · ToT ${esc(String(e.tot).replace('.',','))}${e.tod?' · ToD '+esc(String(e.tod).replace('.',',')):''}`:'';
+  return `<div class="card"><h2>${esc(e.name)} <span class="mute" style="font-weight:400;font-size:.7em">${esc([e.sail,e.marca,e.modelo].filter(Boolean).join(' · '))}</span></h2>
+   <p class="note">${esc(e.skipper?'Skipper: '+e.skipper+' · ':'')}${e.club?esc(clubName(e.club)):'Sem clube'}${e.anoC?' · '+esc(String(e.anoC)):''}${e.cdl?' · CDL '+esc(String(e.cdl).replace('.',',')):''}</p>
+   <p>${bcRating(e)}${rt}</p><p class="note">Tripulação: ${b.crew.length?esc(b.crew.map(c=>c.nome).join(', ')):'ainda sem tripulantes'}.</p>
+   <h3>Etapas</h3>${ent||'<p class="mute">Ainda não há etapas de cruzeiros.</p>'}
+   <div class="row" style="margin-top:8px"><button data-act="bcedit" data-id="${esc(e.id)}">Alterar dados e tripulação</button><button class="ghost" data-act="bcdel" data-id="${esc(e.id)}">Apagar o barco</button></div></div>`; }
+function viewBarcosCru(){ if(BC.list===null&&!BC.busy) bcCarregar();
+  const A=isAthlete(), back=A?`<button class="tab" data-sec="meus" aria-pressed="${V.sec!=='conta'}">Os meus barcos</button><button class="tab" data-sec="conta" aria-pressed="${V.sec==='conta'}">Dados da conta</button>`:papeis().length<2?`<button class="tab" data-sec="${V.role==='juiz'?'juri':isCoach()?'slist':'chegadas'}">← ${V.role==='juiz'?'Comissões':'A minha conta'}</button>`:'';
+  if(A&&V.sec==='conta') return `<section class="band"><div class="wrap"><h1>A minha conta</h1><p class="note" style="margin-bottom:14px">${esc(CAP.me||'')}${CAP.ld?' · L.D. '+esc(CAP.ld):''}</p>${V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}<div class="tabs" role="group" aria-label="Secção">${back}</div>${secAtlConta([])}</div></section>`;
+  const corpo=BC.f?bcForm():BC.list===null?'<p class="mute">A carregar os seus barcos…</p>':(BC.list.map(bcCard).join('')||'<div class="empty">Ainda não tem barcos. Carregue em «Novo barco» para criar o primeiro.</div>')+(BC.err?`<div class="msg err">${esc(BC.err)}</div>`:'');
+  return `<section class="band"><div class="wrap"><h1>${A?'A minha conta':'Os meus barcos'}</h1><p class="note" style="margin-bottom:14px">${esc(CAP.me||'')}${CAP.ld?' · L.D. '+esc(CAP.ld):''}</p>
+   ${V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}
+   ${back?`<div class="tabs" role="group" aria-label="Secção">${back}</div>`:''}
+   <div class="row" style="margin-bottom:12px"><h2 style="margin:0;flex:1">Os meus barcos</h2>${BC.f?'':'<button class="pri" data-act="bcnovo">Novo barco</button>'}</div>${corpo}</div></section>`; }
+async function bcGravar(){ bcLer(); const F=BC.f; if(!F) return; if(String(F.name||'').trim().length<2){ BC.err='Escreva o nome do barco.'; render(); return; }
+  BC.busy=true; BC.err=''; render();
+  try{ const r=JSON.parse(await gasCall('barcoGravar',CAP.code,JSON.stringify(F)));
+    if(r.ok){ BC.f=null; BC.list=null; V.msg=['ok',r.novo?(r.auto?'Barco criado, com o rating do certificado ORC.':'Barco criado. O rating fica «pendente» (ORC Open) até ser atribuído.'):'Barco gravado.']; if(!DIRTY) await recarregarEstado(); }
+    else BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }
+  catch(e){ BC.err='Não foi possível gravar: '+String(e&&e.message||e); }
+  BC.busy=false; if(BC.list===null) bcCarregar(); else render(); }
 function viewAtleta(){
+  if(MOD==='cru') return viewBarcosCru();
   if(isAthlete()&&((CAP.atlEstado&&CAP.atlEstado!=='ok')||!minhasEnts().length)) return viewAtletaPendente();
   if(isAthlete()){ const m0=minhasEnts()[0]; if(m0) nomeSessao(m0.e.name); }
   const M=minhasEnts(), A=isAthlete(), K=A?{meus:'meus',etapas:'etapas',juri:'juri'}:{meus:'eu',etapas:'eu-etapas',juri:'eu-juri'};
@@ -3174,7 +3229,7 @@ function viewJuri(){
   if(mine.length&&(!V.jIni||!mine.some(s=>s.id===V.stage))){ const nx=nextStage(); V.stage=(nx&&mine.some(s=>s.id===nx.id)?nx:mine[0]).id; V.jIni=true; }
   const st=mine.find(s=>s.id===V.stage), cp=!!st&&ehCP(st), cr=!!st&&ehCR(st);
   const rowsJ=st?[['Preparar a etapa',[['j_nom','As minhas nomeações'],...linhasCom('',cr,cp,podeEditarIR(st))[0][1]]],linhasCom('',cr,cp,false)[1]]:[];
-  const tabs=rowsJ.flatMap(r=>r[1]); if(temAtleta()) tabs.push(['eu','Eu, atleta']); 
+  const tabs=rowsJ.flatMap(r=>r[1]); if(temAtleta()) tabs.push(['eu',EU_TXT()]); 
   const sec=tabs.some(([k])=>k===V.sec)?V.sec:'juri';
   let body='';
   if(!st) body=cardNomeacoes();
@@ -3183,7 +3238,7 @@ function viewJuri(){
   return `<section class="band"><div class="wrap"><h1>${st?COMISSAO(st):'Comissões'}</h1><p class="note" style="margin-bottom:14px">${esc(CAP.me||'')}${st?' · '+esc(CARGOS[cargoEm(st)]||cargoEm(st)):''}</p>
    ${V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}
    ${mine.length>1?`<div class="tabs" role="group" aria-label="Etapa">${mine.map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${esc(s.name)} · ${esc(cargoEm(s))}</button>`).join('')}</div>`:st?`<h2>${esc(st.name)}</h2>`:''}
-   ${tabs.length?tabRows(rowsJ,sec,temAtleta()?[['eu','Eu, atleta']]:[]):''}${body}</div></section>`;
+   ${tabs.length?tabRows(rowsJ,sec,temAtleta()?[['eu',EU_TXT()]]:[]):''}${body}</div></section>`;
 }
 const fmtSize = b => b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 function secDocsDaEtapa(filt,semTabs){
@@ -3562,6 +3617,14 @@ document.addEventListener('click', async ev=>{
   if(a==='impcrurun'){ readEntryInputs(); lerPresCru(); const tx=document.getElementById('impCruTxt').value, pr=document.getElementById('impCruPres').checked; V.impCru=false; V.msg=['warn',importarCru(tx,pr)]; render(); return; }
   if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ if(e.fonte&&e.fonte.t==='proprio') e.open=true; delete e.tot; delete e.tod; delete e.src; delete e.fonte; } render(); return; }
   if(a==='proprat'){ readEntryInputs(); lerPresCru(); await propRatPedir(); return; }
+  if(a==='bcnovo'){ V.msg=null; BC.err=''; BC.f=bcNovoF(null); render(); return; }
+  if(a==='bcedit'){ V.msg=null; BC.err=''; const b=(BC.list||[]).find(x=>x.e.id===t.dataset.id); if(b){ BC.f=bcNovoF(b); render(); } return; }
+  if(a==='bccancel'){ BC.f=null; BC.err=''; render(); return; }
+  if(a==='bccrewadd'){ bcLer(); BC.f.crew.push({nome:'',nasc:'',ld:'',contacto:'',camisola:'',funcao:''}); render(); return; }
+  if(a==='bccrewdel'){ bcLer(); BC.f.crew.splice(+t.dataset.i,1); render(); return; }
+  if(a==='bcsave'){ await bcGravar(); return; }
+  if(a==='bcet'){ V.msg=null; BC.err=''; try{ const r=JSON.parse(await gasCall('barcoEtapa',CAP.code,t.dataset.id,t.dataset.st,t.dataset.on==='1')); if(r.ok){ BC.list=null; if(!DIRTY) await recarregarEstado(); } else BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }catch(e){ BC.err='Não foi possível falar com o servidor.'; } if(BC.list===null) bcCarregar(); else render(); return; }
+  if(a==='bcdel'){ askConfirm('Apagar este barco? A tripulação e as inscrições nas etapas também desaparecem.',async()=>{ V.msg=null; BC.err=''; try{ const r=JSON.parse(await gasCall('barcoApagar',CAP.code,t.dataset.id)); if(r.ok){ BC.list=null; V.msg=['ok','Barco apagado.']; if(!DIRTY) await recarregarEstado(); } else BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }catch(e){ BC.err='Não foi possível falar com o servidor.'; } if(BC.list===null) bcCarregar(); else render(); }); return; }
   if(a==='propeq'){ await propRatEquiv(t.dataset.id); return; }
   if(a==='proprat0'){ V.propRat=null; render(); return; }
   if(a==='propratok'){ propRatAplicar(); return; }
