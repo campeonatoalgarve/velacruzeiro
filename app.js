@@ -2044,8 +2044,16 @@ async function bcGravar(){ bcLer(); const F=BC.f; if(!F) return; if(String(F.nam
   BC.busy=true; BC.err=''; render();
   try{ const r=JSON.parse(await gasCall('barcoGravar',CAP.code,JSON.stringify(F)));
     if(r.ok){ BC.f=null; BC.list=null; V.msg=['ok',r.novo?(r.auto?'Barco criado, com o rating do certificado ORC.':'Barco criado. O rating fica «pendente» (ORC Open) até ser atribuído.'):'Barco gravado.']; if(!DIRTY) await recarregarEstado(); }
+    else if(r.code==='semdono'&&r.barco){ BC.busy=false; const b=r.barco, desc=[b.name,b.sail,[b.marca,b.modelo].filter(Boolean).join(' '),b.club?clubName(b.club):''].filter(Boolean).join(' · ');
+      askConfirm('Já existe na lista o barco «'+desc+'», sem conta associada. É o seu? Se sim, passa a estar na sua conta e pode alterar os dados e a tripulação (o rating continua a ser atribuído pela ARVS ou pela organização).',()=>bcAssociar(b.id)); render(); return; }
     else BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }
   catch(e){ BC.err='Não foi possível gravar: '+String(e&&e.message||e); }
+  BC.busy=false; if(BC.list===null) bcCarregar(); else render(); }
+async function bcAssociar(id){ BC.busy=true; BC.err=''; render();
+  try{ const r=JSON.parse(await gasCall('barcoAssociar',CAP.code,id));
+    if(r.ok){ BC.f=null; BC.list=null; V.msg=['ok','O barco ficou associado à sua conta. Já pode alterar os dados e indicar a tripulação.']; if(!DIRTY) await recarregarEstado(); }
+    else BC.err=r.code==='tem'?'Entretanto este barco já foi associado a outra conta. Fale com a ARVS.':(BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').')); }
+  catch(e){ BC.err='Não foi possível associar o barco: '+String(e&&e.message||e); }
   BC.busy=false; if(BC.list===null) bcCarregar(); else render(); }
 function viewAtleta(){
   if(MOD==='cru') return viewBarcosCru();
