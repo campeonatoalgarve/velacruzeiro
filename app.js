@@ -363,7 +363,7 @@ async function atlCriarCru(){ const f={}; document.querySelectorAll('[data-an]')
   delete f.senha2; ATL.busy=true; render();
   try{ const r=JSON.parse(await gasCall('criarContaCruzeiro',f));
     if(r.ok){ r.user=f.user; ATL.nova={}; V.atlNova=false; ATL.cruSem=false; gasSessao(r); sesGrav(r); V.sec='meus'; V.msg=['ok','Conta criada com o utilizador «'+f.user+'». Já pode registar o seu barco.']; }
-    else ATL.err=({nome2:'Escreva o nome completo (primeiro e último).',menor:'A conta de Atleta Cruzeiro é só para maiores de 18 anos.',limite:'Demasiados pedidos agora. Tente mais tarde ou fale com a ARVS.'})[r.code]||ATL_ERR[r.code]||('Não foi possível criar a conta ('+r.code+').'); }
+    else ATL.err=({jaconta:'Já existe uma conta com estes dados (ou com este e-mail). Volte atrás e entre com as mesmas credenciais da vela ligeira. Se não se lembra, use «Esqueci-me do utilizador» ou «Esqueci-me da palavra-passe» na página de entrada.',ligeira:'Já está inscrito na vela ligeira: ainda não tem conta, mas não precisa de uma de Atleta Cruzeiro. Carregue em «Crie a conta com a licença» e use a sua licença desportiva: fica a mesma conta para vela ligeira e cruzeiros.',nome2:'Escreva o nome completo (primeiro e último).',menor:'A conta de Atleta Cruzeiro é só para maiores de 18 anos.',limite:'Demasiados pedidos agora. Tente mais tarde ou fale com a ARVS.'})[r.code]||ATL_ERR[r.code]||('Não foi possível criar a conta ('+r.code+').'); }
   catch(e){ ATL.err='Não foi possível criar a conta: '+String(e&&e.message||e); }
   finally{ ATL.busy=false; render(); } }
 function viewCriarConta(){ if(MOD==='cru'&&ATL.cruSem!==false) return viewCriarCru(); const f=ATL.nova||{}, v=k=>esc(f[k]||'');
