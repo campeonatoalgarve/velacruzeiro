@@ -2250,12 +2250,12 @@ function secInscritosCru(){
   if(st&&V.stage!==st.id) V.stage=st.id;
   const podeInsc=e=>!!st&&(canStage(st)||canEntry(e));
   const origem=e=>e.src==='manual'?'Manual':e.open?'ORC Open':'Certificado';
-  return `${st?stageSelect(()=>true):''}<p class="note">${ents.length} barco(s) na base. ${isAdmin()?'Pode alterar todos.':'Pode alterar os barcos do seu clube.'} A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'O rating só é alterado pela ARVS e pelo clube organizador.'} O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
-   <div class="scroll"><table><thead><tr><th>Na etapa</th><th>Vela</th><th class="stick">Barco</th><th>Modelo</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th><th></th></tr></thead><tbody>
+  return `${st?stageSelect(()=>true):''}<p class="note">${ents.length} barco(s) na base. ${isAdmin()?'Pode alterar todos.':'Pode alterar os barcos do seu clube.'} A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'O rating só é alterado pela ARVS e pelo clube organizador.'} A vela é facultativa (nem todos os barcos a têm). A marca e o modelo (por exemplo Elan e 333) servem para procurar certificados de barcos iguais. O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
+   <div class="scroll"><table><thead><tr><th>Na etapa</th><th title="Facultativo">Vela</th><th class="stick">Barco</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th><th></th></tr></thead><tbody>
    ${ents.map(e=>{ const ed=canEntry(e), er=ed&&pr, v=(f,w)=>ed?`<input${w?` style="width:${w}"`:''} data-ent="${e.id}" data-f="${f}" value="${esc(e[f]||'')}">`:esc(e[f]||'');
      const rt=(f)=>er?`<input class="small" data-ent="${e.id}" data-f="${f}" data-orig="${esc(fRat(e[f]))}" value="${esc(fRat(e[f]))}" inputmode="decimal">`:esc(fRat(e[f]))||'<span class="mute">—</span>';
      return `<tr><td><input type="checkbox" data-pres="${e.id}" ${pres[e.id]?'checked':''} ${podeInsc(e)?'':'disabled'} aria-label="inscrito na etapa"></td>
-     <td>${v('sail','5em')}</td><td class="stick">${v('name','12em')}</td><td>${v('modelo','9em')}</td>
+     <td>${v('sail','5em')}</td><td class="stick">${v('name','12em')}</td><td>${v('marca','8em')}</td><td>${v('modelo','8em')}</td><td>${v('skipper','11em')}</td>
      <td>${isAdmin()?`<select data-ent="${e.id}" data-f="club">${S.clubs.map(k=>`<option value="${k.code}" ${k.code===e.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select>`:esc(e.club)}</td>
      <td>${v('anoC','4em')}</td><td>${v('cdl','4em')}</td>
      <td><input type="checkbox" data-ent="${e.id}" data-f="sb" ${e.sb?'checked':''} ${ed?'':'disabled'} aria-label="Sportboat"></td>
@@ -3481,9 +3481,9 @@ document.addEventListener('click', async ev=>{
   if(a==='cavsave'){ await caGravar(); return; }
   if(a==='cains'){ await caInscrever(t.dataset.k); return; }
   if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ delete e.tot; delete e.tod; delete e.src; } render(); return; }
-  if(a==='saveents'&&CRU){ readEntryInputs(); lerPresCru(); const L=S.entries[V.cls], mau=L.find(e=>!e.sail||!e.name||e.name==='NOVO BARCO'||['tot','tod'].some(f=>e[f]&&numRat(e[f])==null));
-    if(mau){ V.msg=['err',`Barco «${mau.name||mau.sail||'sem nome'}»: preencha a vela e o nome e use números no rating (ex.: 1,0090 e 594,7).`]; render(); return; }
-    const rep=L.find((e,i)=>L.some((o,j)=>j<i&&String(o.sail).trim().toUpperCase()===String(e.sail).trim().toUpperCase()&&o.club===e.club));
+  if(a==='saveents'&&CRU){ readEntryInputs(); lerPresCru(); const L=S.entries[V.cls], mau=L.find(e=>!e.name||e.name==='NOVO BARCO'||['tot','tod'].some(f=>e[f]&&numRat(e[f])==null));
+    if(mau){ V.msg=['err',`Barco «${mau.name||mau.sail||'sem nome'}»: preencha o nome do barco (a vela é facultativa) e use números no rating (ex.: 1,0090 e 594,7).`]; render(); return; }
+    const rep=L.find((e,i)=>String(e.sail||'').trim()&&L.some((o,j)=>j<i&&String(o.sail).trim().toUpperCase()===String(e.sail).trim().toUpperCase()&&o.club===e.club));
     if(rep){ V.msg=['err',`A vela ${rep.sail} está repetida no clube ${rep.club}.`]; render(); return; }
     await save('Cruzeiros: barcos e inscrições atualizados'); return; }
   if(a==='saveents'){ readEntryInputs(); const ch=[]; S.entries[V.cls].forEach(e=>{ if('_nasc' in e){ ch.push({k:nascKey(e),d:e._nasc}); delete e._nasc; } });

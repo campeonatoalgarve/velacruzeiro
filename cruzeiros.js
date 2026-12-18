@@ -1,6 +1,6 @@
 /* Só da página dos cruzeiros: classe ORC e subgrupos (regulamento 7.1.3 e 7.1.4).
    O app.js (comum) chama estas funções quando existem. Barco (em S.entries['cru-orc']):
-   {id, name (nome do barco), sail, club, anoC (ano de construção), cdl, sb (cumpre ORC Sportboat), open (sem certificado válido: «ORC Open»)} */
+   {id, name (nome do barco), sail (facultativo), marca, modelo, skipper (timoneiro), club, anoC (ano de construção), cdl, sb (cumpre ORC Sportboat), open (sem certificado válido: «ORC Open»)} */
 window.CRUZEIROS = function (A) {
   const { S, esc, fmt } = A, CLS = 'cru-orc', MIN = 4;
   const NOMES = { '': 'Geral ORC', sb: 'Sportboat', cla: 'Clássicos', cdlb: 'CDL < 9,00', cdla: 'CDL ≥ 9,00', cert: 'ORC só com certificado', open: 'ORC Open' };
@@ -110,7 +110,7 @@ window.CRUZEIROS = function (A) {
     if (stId) { const p = S.present[stId] || {}; L = L.filter(e => p[e.id]); }
     L = L.slice().sort((a, b) => String(a.club).localeCompare(String(b.club)) || String(a.name).localeCompare(String(b.name), 'pt'));
     if (!L.length) return '<div class="empty">Ainda não há barcos inscritos' + (stId ? ' nesta etapa' : '') + '.</div>';
-    return `<div class="scroll"><table><thead><tr><th class="n">#</th><th class="stick">Embarcação</th><th>Vela</th><th>Modelo</th><th>Clube</th><th>Classe</th><th class="n">CDL</th><th class="n">ToT</th><th class="n">ToD</th></tr></thead><tbody>${L.map((e, i) => `<tr><td class="n">${i + 1}</td><td class="stick big">${esc(e.name)}</td><td>${esc(e.sail)}</td><td>${esc(e.modelo || '')}</td><td>${esc(e.club)}</td><td>${e.open ? 'ORC Open' : 'ORC'}</td><td class="n">${rat(e.cdl)}</td><td class="n">${rat(e.tot)}</td><td class="n">${rat(e.tod)}</td></tr>`).join('')}</tbody></table></div>`;
+    return `<div class="scroll"><table><thead><tr><th class="n">#</th><th class="stick">Embarcação</th><th>Vela</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Classe</th><th class="n">CDL</th><th class="n">ToT</th><th class="n">ToD</th></tr></thead><tbody>${L.map((e, i) => `<tr><td class="n">${i + 1}</td><td class="stick big">${esc(e.name)}</td><td>${esc(e.sail)}</td><td>${esc(e.marca || '')}</td><td>${esc(e.modelo || '')}</td><td>${esc(e.skipper || '')}</td><td>${esc(e.club)}</td><td>${e.open ? 'ORC Open' : 'ORC'}</td><td class="n">${rat(e.cdl)}</td><td class="n">${rat(e.tot)}</td><td class="n">${rat(e.tod)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   return { CLS, grupo, nome: g => NOMES[grupo(g)], chips, etapa, ranking, tabela, semGrupo, lista, emPreparacao, distribui };
