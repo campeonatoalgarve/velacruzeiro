@@ -2008,14 +2008,14 @@ function bcNovoF(b){ return b?{id:b.e.id,name:b.e.name||'',sail:b.e.sail||'',mar
 function bcLer(){ const F=BC.f; if(!F) return;
   document.querySelectorAll('[data-bc]').forEach(i=>{ F[i.dataset.bc]=i.value; });
   document.querySelectorAll('[data-bcc]').forEach(i=>{ const [k,f]=i.dataset.bcc.split('|'); if(F.crew[+k]) F.crew[+k][f]=i.value; }); }
-function bcRating(e){ if(e.src==='orc'&&e.fonte) return e.fonte.t==='proprio'?`Certificado ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4))}`:e.fonte.t==='equiv'?`Equivalente a ${esc(e.fonte.eq||e.fonte.classe||'')}`:`Pelo modelo ${esc(e.fonte.nome||'')}`; if(e.src==='manual') return 'Rating manual'; return '<span class="badge b-prov">rating pendente</span> <span class="mute">(ORC Open até a ARVS ou a organização atribuírem o rating)</span>'; }
+function bcRating(e){ if(e.src==='orc'&&e.fonte) return e.fonte.t==='proprio'?`Certificado ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4))}`:e.fonte.t==='equiv'?`Equivalente a ${esc(e.fonte.eq||e.fonte.classe||'')}`:`Pelo modelo ${esc(e.fonte.nome||'')}`; if(e.src==='manual') return 'Rating manual'; return '<span class="badge b-prov">rating pendente</span>'; }
 function bcForm(){ const F=BC.f, inp=(k,t,x)=>`<label class="fld"><span>${t}</span><input data-bc="${k}" value="${esc(F[k]||'')}" ${x||''}></label>`;
   const CL=(BC.clubes||S.clubs||[]);
   return `<div class="card"><h2>${F.id?'Alterar o barco':'Novo barco'}</h2>
    <div class="grid2">${inp('name','Nome do barco *','maxlength="60"')}${inp('sail','Número de vela <span class="mute">(facultativo)</span>','maxlength="20"')}${inp('marca','Marca','maxlength="40"')}${inp('modelo','Modelo','maxlength="40"')}${inp('skipper','Skipper','maxlength="60"')}
     <label class="fld"><span>Clube</span><select data-bc="club"><option value="">sem clube</option>${CL.map(k=>`<option value="${esc(k.code)}" ${k.code===F.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select></label>
     ${inp('anoC','Ano de construção','inputmode="numeric" maxlength="4"')}${inp('cdl','CDL <span class="mute">(comprimento, se souber)</span>','inputmode="decimal" maxlength="7"')}</div>
-   <p class="note">O rating não se escreve aqui: se houver certificado ORC deste barco para o ano, aparece logo; senão fica «pendente» e o barco compete em ORC Open até a ARVS ou a organização atribuírem o rating.</p>
+   <p class="note">O rating não se escreve aqui: se houver certificado ORC deste barco para o ano, aparece logo; senão fica «pendente».</p>
    <h3 style="margin-top:14px">Tripulação</h3><p class="note">Estes dados são privados: só o dono do barco e a ARVS os veem.</p>
    ${F.crew.length?`<div class="scroll"><table><thead><tr><th>Nome</th><th>Data de nascimento</th><th>L.D. <span class="mute">(se tiver)</span></th><th>Contacto</th><th>Camisola</th><th>Função</th><th></th></tr></thead><tbody>${F.crew.map((c,i)=>`<tr>
      <td><input data-bcc="${i}|nome" value="${esc(c.nome||'')}" maxlength="60" style="width:11em"></td><td><input type="date" data-bcc="${i}|nasc" value="${esc(c.nasc||'')}" max="${hojeISO()}"></td>
@@ -2043,9 +2043,9 @@ function viewBarcosCru(){ if(BC.list===null&&!BC.busy) bcCarregar();
 async function bcGravar(){ bcLer(); const F=BC.f; if(!F) return; if(String(F.name||'').trim().length<2){ BC.err='Escreva o nome do barco.'; render(); return; }
   BC.busy=true; BC.err=''; render();
   try{ const r=JSON.parse(await gasCall('barcoGravar',CAP.code,JSON.stringify(F)));
-    if(r.ok){ BC.f=null; BC.list=null; V.msg=['ok',r.novo?(r.auto?'Barco criado, com o rating do certificado ORC.':'Barco criado. O rating fica «pendente» (ORC Open) até ser atribuído.'):'Barco gravado.']; if(!DIRTY) await recarregarEstado(); }
+    if(r.ok){ BC.f=null; BC.list=null; V.msg=['ok',r.novo?(r.auto?'Barco criado, com o rating do certificado ORC.':'Barco criado. O rating fica «pendente».'):'Barco gravado.']; if(!DIRTY) await recarregarEstado(); }
     else if(r.code==='semdono'&&r.barco){ BC.busy=false; const b=r.barco, desc=[b.name,b.sail,[b.marca,b.modelo].filter(Boolean).join(' '),b.club?clubName(b.club):''].filter(Boolean).join(' · ');
-      askConfirm('Já existe na lista o barco «'+desc+'», sem conta associada. É o seu? Se sim, passa a estar na sua conta e pode alterar os dados e a tripulação (o rating continua a ser atribuído pela ARVS ou pela organização).',()=>bcAssociar(b.id)); render(); return; }
+      askConfirm('Já existe na lista o barco «'+desc+'», sem conta associada. É o seu? Se sim, passa a estar na sua conta e pode alterar os dados e a tripulação.',()=>bcAssociar(b.id)); render(); return; }
     else BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }
   catch(e){ BC.err='Não foi possível gravar: '+String(e&&e.message||e); }
   BC.busy=false; if(BC.list===null) bcCarregar(); else render(); }
