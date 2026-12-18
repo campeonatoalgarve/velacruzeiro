@@ -2264,8 +2264,8 @@ function importarCru(txt,pres){
 const PROP_ERROS={ denied:'Sem permissão (só a ARVS e o clube organizador).', semPasta:'O servidor não encontra a pasta «ORC» no Drive.', semFicheiros:'A pasta «ORC» não tem ficheiros JSON da ORC.', erro:'Pedido inválido.' };
 async function propRatPedir(){
   const st=stage(V.stage), pres=st?(S.present[st.id]||{}):{}, todos=(S.entries[CLS_ORC]||[]).filter(e=>pres[e.id]);
-  const alvo=todos.filter(e=>e.src!=='manual'), manuais=todos.length-alvo.length;
-  if(!alvo.length){ V.propRat={err:todos.length?'Os barcos desta etapa têm todos rating manual, que não é alterado.':'Marque primeiro os barcos «Na etapa».'}; render(); return; }
+  const alvo=todos.filter(e=>!e.src&&!e.tot&&!e.tod), manuais=todos.length-alvo.length;
+  if(!alvo.length){ V.propRat={err:todos.length?'Os barcos desta etapa já têm rating atribuído. Para procurar outro, retire primeiro o rating ao barco («Limpar rating»).':'Marque primeiro os barcos «Na etapa».'}; render(); return; }
   V.propRat={busy:true}; render();
   try{
     const r=JSON.parse(await gasCall('propRatings',CAP.code||'',JSON.stringify(alvo.map(e=>({id:e.id,name:e.name,sail:e.sail||'',marca:e.marca||'',modelo:e.modelo||''})))));
@@ -2278,7 +2278,7 @@ async function propRatPedir(){
 function propRatLerMarcas(){ const P=V.propRat; if(!P||!P.ok) return; document.querySelectorAll('[data-prop]').forEach(i=>{ P.ok[i.dataset.prop]=i.checked; }); }
 function propRatAplicar(){
   const P=V.propRat; if(!P||!P.prop) return; propRatLerMarcas(); readEntryInputs(); lerPresCru(); let n=0, cdl=0;
-  P.prop.forEach(p=>{ if(!p.sel||!P.ok[p.id]) return; const e=(S.entries[CLS_ORC]||[]).find(x=>x.id===p.id); if(!e||e.src==='manual') return; const c=p.sel;
+  P.prop.forEach(p=>{ if(!p.sel||!P.ok[p.id]) return; const e=(S.entries[CLS_ORC]||[]).find(x=>x.id===p.id); if(!e||e.src) return; const c=p.sel;
     e.tot=String(c.tot); e.tod=String(c.tod); e.src='orc';
     e.fonte={t:p.tipo,passo:p.passo||c.passo||'',pais:c.pais,ref:c.ref,data:c.data,nome:c.nome,classe:c.classe}; if(p.tipo==='equiv') e.fonte.eq=String(p.eqq||'').slice(0,60);
     if(p.tipo==='proprio'){ e.open=false; if(c.cdl&&String(e.cdl||'')!==String(c.cdl)){ e.cdl=String(c.cdl); cdl++; } if(!e.anoC&&c.constr>1800) e.anoC=Math.round(c.constr); }
@@ -2315,7 +2315,7 @@ function propRatPanel(){
     const tipo=p.tipo==='proprio'?'Certificado próprio':p.tipo==='equiv'?`Equivalente a «${esc(p.eqq)}», ${dest[p.passo]||''}${p.eq.length>1?` (do mais penalizante, ${p.eq.length} certificados)`:''}${sel}`:`Mesmo modelo, ${dest[p.passo]||''}${p.cand.length>1?` (mais penalizante de ${p.cand.length})`:''}`;
     return `<tr><td class="stick"><b>${esc(nome(p.id))}</b></td><td>${tipo}${av}</td><td>${esc(c.nome)} <span class="mute">${esc(c.classe)} · ${esc(c.pais)} · ${esc(c.tipo)} · ${esc(c.data)}</span></td><td>${esc(c.cdl==null?'':String(c.cdl).replace('.',','))}</td><td>${esc(String(c.tod).replace('.',','))}</td><td>${esc(String(c.tot).replace('.',','))}</td><td><input type="checkbox" data-prop="${esc(p.id)}" ${P.ok[p.id]?'checked':''} aria-label="aplicar a ${esc(nome(p.id))}"></td>${eqc}</tr>`; }).join('');
   const fx=P.fontes.map(f=>`${esc(f.ficheiro)} (${f.n} certificados, ${esc(f.modif)})`).join('; ');
-  return cab+`<p class="note">Ordem do aditamento: certificado próprio e, sem ele, o mesmo modelo em Portugal, em Espanha e noutra zona (últimos 5 anos). Em cada passo vale o certificado mais penalizante (ToT mais alto). Só propõe: nada muda até aceitar e gravar. Vêm marcados os certificados próprios sem avisos; confirme os outros. Os certificados próprios passam o barco a «Certificado» e atualizam o CDL; o rating pelo modelo (ou por «Modelo equivalente», que pode escrever em qualquer linha) mantém o «ORC Open». Ficheiros: ${fx}.${P.manuais?` ${P.manuais} barco(s) com rating manual não entram.`:''}</p>
+  return cab+`<p class="note">Ordem do aditamento: certificado próprio e, sem ele, o mesmo modelo em Portugal, em Espanha e noutra zona (últimos 5 anos). Em cada passo vale o certificado mais penalizante (ToT mais alto). Só propõe: nada muda até aceitar e gravar. Vêm marcados os certificados próprios sem avisos; confirme os outros. Os certificados próprios passam o barco a «Certificado» e atualizam o CDL; o rating pelo modelo (ou por «Modelo equivalente», que pode escrever em qualquer linha) mantém o «ORC Open». Ficheiros: ${fx}.${P.manuais?` ${P.manuais} barco(s) já com rating atribuído não entram (para procurar outro, use «Limpar rating» nesse barco).`:''}</p>
    <div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Proposta</th><th>Certificado</th><th>CDL</th><th>ToD</th><th>ToT</th><th>Aplicar</th><th>Modelo equivalente</th></tr></thead><tbody>${lin}</tbody></table></div>
    <div class="row" style="margin-top:8px"><button class="pri" data-act="propratok">Aplicar os marcados</button><button class="ghost" data-act="proprat0">Fechar</button></div></div>`;
 }
