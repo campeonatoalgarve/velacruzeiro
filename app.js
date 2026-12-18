@@ -2244,6 +2244,21 @@ function secInscritos(){
 const ratingPode = () => isAdmin() || (V.role==='club' && S.stages.some(st=>!st.prova&&ehOrg(st,V.club)));
 const numRat = v => { const x=parseFloat(String(v==null?'':v).replace(',','.')); return isFinite(x)&&x>0?x:null; };
 const fRat = v => { const x=numRat(v); return x==null?'':String(x).replace('.',','); };
+const normCru = x => String(x==null?'':x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+function importarCru(txt,pres){
+  const L=S.entries[CLS_ORC]=S.entries[CLS_ORC]||[], st=stage(V.stage), avisos=[]; let n=0, ig=0;
+  const clube=v=>{ const k=normCru(v); if(!k) return ''; const c=S.clubs.find(c=>normCru(c.code)===k||normCru(c.name)===k); if(!c) avisos.push('clube «'+v+'» desconhecido'); return c?c.code:''; };
+  String(txt||'').split(/\r?\n/).forEach(lin=>{ if(!lin.trim()) return; const c=lin.split('\t').map(x=>x.trim());
+    if(/^vela$/i.test(c[0])&&/^barco$/i.test(c[1]||'')) return;
+    const [sail,name,marca,modelo,skipper,cl,ano,cdl]=c; if(!name) return;
+    const club=clube(cl), dup=L.find(e=>normCru(e.name)===normCru(name)&&(!club||!e.club||e.club===club));
+    if(dup){ ig++; if(pres&&st){ S.present[st.id]=S.present[st.id]||{}; S.present[st.id][dup.id]=true; } return; }
+    const e={id:CLS_ORC+'-n'+uid(),sail:sail||'',name:name.toUpperCase(),club,open:true,sb:false};
+    if(marca) e.marca=marca; if(modelo) e.modelo=modelo; if(skipper) e.skipper=skipper;
+    const y=parseInt(ano,10); if(y>0) e.anoC=y; const d=numRat(cdl); if(d!=null) e.cdl=String(d);
+    L.push(e); n++; if(pres&&st){ S.present[st.id]=S.present[st.id]||{}; S.present[st.id][e.id]=true; } });
+  return `${n} barco(s) importado(s)${ig?`, ${ig} já existia(m)`:''}.${avisos.length?' Atenção: '+[...new Set(avisos)].join('; ')+'.':''} Carregue em «Gravar inscritos» para guardar.`;
+}
 function secInscritosCru(){
   usaCls(clsCampeonato()); const ents=(S.entries[CLS_ORC]||[]).slice().sort(bySailClub), pr=ratingPode(), gel=false;
   const st=stage(V.stage)||S.stages.filter(s=>!s.prova)[0], pres=st?(S.present[st.id]||{}):{};
@@ -2263,7 +2278,8 @@ function secInscritosCru(){
      <td>${rt('tot')}</td><td>${rt('tod')}</td><td>${origem(e)}</td>
      <td>${er&&e.src==='manual'?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o valor manual">Limpar manual</button>`:''}${ed?`<button class="sm ghost" data-act="delent" data-id="${e.id}">Retirar</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
-   <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo barco</button><button class="pri" data-act="saveents">Gravar inscritos</button></div>`;
+   <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo barco</button><button data-act="impcru">Importar lista</button><button class="pri" data-act="saveents">Gravar inscritos</button></div>
+   ${V.impCru?`<div class="card" style="margin-top:12px"><h3>Importar lista de barcos</h3><p class="note">Cole linhas com colunas separadas por tabulação (copiadas do Excel), por esta ordem: <b>Vela, Barco, Marca, Modelo, Timoneiro, Clube, Ano, CDL</b>. A vela, a marca, o modelo, o timoneiro, o clube, o ano e o CDL podem ficar vazios. Os barcos entram como «ORC Open» e sem rating. Barcos com o mesmo nome (e clube) que já existem são ignorados. Depois carregue em «Gravar inscritos».</p><textarea id="impCruTxt" rows="8" style="width:100%"></textarea><label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="impCruPres"> Inscrever também em ${st?esc(st.name):'—'}</label><div class="row" style="margin-top:8px"><button class="pri" data-act="impcrurun">Importar</button><button class="ghost" data-act="impcru">Fechar</button></div></div>`:''}`;
 }
 
 /* ---------- Atletas do clube (ficha permanente: a ARVS vê todos) ----------
@@ -3480,6 +3496,8 @@ document.addEventListener('click', async ev=>{
   if(a==='careler'){ CA={tk:null,c:null,err:'',busy:false}; render(); return; }
   if(a==='cavsave'){ await caGravar(); return; }
   if(a==='cains'){ await caInscrever(t.dataset.k); return; }
+  if(a==='impcru'){ readEntryInputs(); lerPresCru(); V.impCru=!V.impCru; render(); return; }
+  if(a==='impcrurun'){ readEntryInputs(); lerPresCru(); const tx=document.getElementById('impCruTxt').value, pr=document.getElementById('impCruPres').checked; V.impCru=false; V.msg=['warn',importarCru(tx,pr)]; render(); return; }
   if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ delete e.tot; delete e.tod; delete e.src; } render(); return; }
   if(a==='saveents'&&CRU){ readEntryInputs(); lerPresCru(); const L=S.entries[V.cls], mau=L.find(e=>!e.name||e.name==='NOVO BARCO'||['tot','tod'].some(f=>e[f]&&numRat(e[f])==null));
     if(mau){ V.msg=['err',`Barco «${mau.name||mau.sail||'sem nome'}»: preencha o nome do barco (a vela é facultativa) e use números no rating (ex.: 1,0090 e 594,7).`]; render(); return; }
