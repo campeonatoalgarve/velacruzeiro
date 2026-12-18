@@ -2278,10 +2278,40 @@ function secChegadas(semTabs){
    <div class="card" style="margin-top:18px"><h3 style="margin-top:0">Fim do dia</h3><p>Depois de protestos e correções, confirme a etapa. As classificações passam de provisórias a confirmadas.</p>
    ${conf.length?(allConf?`<button data-act="unconfirm">Reabrir etapa</button>`:`<button class="warn" data-act="confirm">Confirmar todas as regatas de ${esc(st.name)} (${conf.length})</button>`):'<p class="mute">Sem regatas para confirmar.</p>'}</div>${cardChegadas(st)}`}`;
 }
+/* ---------- Tempo corrigido (só cruzeiros): ToD e ToT «all purpose» do certificado ORC do ano ----------
+   Prova: tm={m:'tod'|'tot'|'' (vazio = por ordem de chegada, como antes), d: distância em milhas, l: hora de largada (comum)}.
+   Linha: ch = hora de chegada, pn = penalização em segundos, rt = {tod,tot} do rating USADO (fica gravado na prova: se o rating do barco mudar,
+   a prova já publicada não muda sozinha).
+   ToD: TC = (chegada − largada) − ToD × distância + pn   ·   ToT: TC = (chegada − largada) × ToT + pn   ·   ToT = 600 / ToD.
+   Barco sem rating (pendente): não entra na classificação da prova. */
+const hmsPar = s => { const m=String(s==null?'':s).trim().replace(/h/i,':').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/); if(!m||+m[1]>23||+m[2]>59||+(m[3]||0)>59) return null; return +m[1]*3600+ +m[2]*60+ +(m[3]||0); };
+const hmsTxt = s => { if(s==null||!isFinite(s)) return ''; const n=Math.round(Math.abs(s)), h=Math.floor(n/3600), m=Math.floor(n%3600/60), x=n%60; return (s<0?'−':'')+h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0'); };
+function ratingDaLinha(E,l){ const e=entryById(E.cls,l.e); let tod=numRat(l.rt&&l.rt.tod!=null?l.rt.tod:e.tod), tot=numRat(l.rt&&l.rt.tot!=null?l.rt.tot:e.tot);
+  if(tod==null&&tot!=null) tod=600/tot; if(tot==null&&tod!=null) tot=600/tod; return {tod,tot}; }
+function calcTempos(E){
+  const T=E.tm; if(MOD!=='cru'||!T||!T.m) return;
+  const L0=hmsPar(T.l), D=numRat(T.d), ok=L0!=null&&(T.m==='tot'||D!=null);
+  E.lines.forEach(l=>{ delete l.tr; delete l.tc; l.pend=false; l.semt=false;
+    if(!l.e) return;
+    const r=ratingDaLinha(E,l), R=T.m==='tod'?r.tod:r.tot;
+    if(R==null){ l.pend=true; return; }
+    if(!l.rt) l.rt={tod:Math.round(r.tod*10)/10,tot:Math.round(r.tot*10000)/10000};
+    if(l.code&&l.code!=='SCP') return;
+    const dm=String(l.ch||'').trim().match(/^\+(\d)\s*(.*)$/), dias=dm?+dm[1]:0, C=hmsPar(dm?dm[2]:l.ch); if(!ok||C==null){ l.semt=true; return; }
+    let tr=C-L0+dias*86400; if(!dias&&tr<0) tr+=86400;   /* «+1 06:12:00» = no dia seguinte (provas de mais de 24 h) */
+    const pn=Math.max(0,parseFloat(String(l.pn||'').replace(',','.'))||0), rt=numRat(T.m==='tod'?l.rt.tod:l.rt.tot)||R;
+    l.tr=tr; l.tc=(T.m==='tod'?tr-rt*D:tr*rt)+pn; });
+  const tem=E.lines.filter(l=>l.tc!=null).sort((a,b)=>a.tc-b.tc);
+  const resto=E.lines.filter(l=>l.tc==null&&!l.pend&&!(l.code&&l.code!=='SCP')), cod=E.lines.filter(l=>l.code&&l.code!=='SCP'&&!l.pend), pend=E.lines.filter(l=>l.pend);
+  tem.forEach((l,i)=>{ l.tie=i>0&&Math.round(l.tc)===Math.round(tem[i-1].tc); });
+  resto.forEach(l=>{ l.tie=false; });
+  E.lines=[...tem,...resto,...cod,...pend]; }
 function raceEditor(){
   const E=V.editor, c=cls(E.cls), ents=S.entries[E.cls];
+  calcTempos(E); const TM=MOD==='cru'&&E.tm&&E.tm.m?E.tm:null, t1=TM&&E.lines.find(l=>l.tc!=null);
   const used=new Set(E.lines.map(l=>l.e).filter(Boolean));
-  const missing=ents.filter(e=>!used.has(e.id) && ((S.present[E.stage]||{})[e.id] || entriesWithResult(racesOf(E.cls,E.stage)).has(e.id)));
+  const semRat=TM?ents.filter(e=>!used.has(e.id)&&(S.present[E.stage]||{})[e.id]&&ratingDaLinha(E,{e:e.id}).tod==null):[];
+  const missing=ents.filter(e=>!used.has(e.id) && !semRat.includes(e) && ((S.present[E.stage]||{})[e.id] || entriesWithResult(racesOf(E.cls,E.stage)).has(e.id)));
   let pos=0;
   const opt=(l)=>{ const m=ents.filter(e=>normSail(e.sail)===normSail(l.sail)); const list=m.length?m:ents;
     return `<select data-line="${l.k}" data-f="e" aria-label="Atleta"><option value="">${m.length?'— escolher —':'Vela não inscrita — escolher atleta'}</option>${list.map(e=>`<option value="${e.id}" ${e.id===l.e?'selected':''}>${esc(e.sail)} · ${esc(e.name)} (${esc(e.club)})</option>`).join('')}</select>`; };
@@ -2289,6 +2319,11 @@ function raceEditor(){
    <div class="row" style="margin:12px 0 4px;gap:14px;flex-wrap:wrap"><label class="fld" style="margin:0"><span>Dia da regata</span><input type="date" data-ed="dia" value="${esc(E.dia||'')}"></label>
      <label class="fld" style="margin:0"><span>Hora de chegada do último barco</span><input type="time" data-ed="ult" value="${esc(E.ult||'')}"></label>
      <span class="note" style="max-width:34em">A hora limite para protestos desta classe é a hora do último barco da <b>última regata do dia</b> + ${prazoMin(E.stage)} min. Se a hora vier escrita na folha, a leitura da fotografia preenche-a.${E.ultLida?` <b>Lida na folha: ${esc(E.ultLida)}</b> — confirme.`:''}</span></div>
+   ${MOD==='cru'?`<div class="card" style="margin:10px 0"><h3 style="margin-top:0">Tempo corrigido</h3><div class="row" style="gap:14px;flex-wrap:wrap;align-items:flex-end">
+     <label class="fld" style="margin:0"><span>Método</span><select data-tm="m"><option value="" ${!(E.tm&&E.tm.m)?'selected':''}>Só ordem de chegada</option><option value="tod" ${E.tm&&E.tm.m==='tod'?'selected':''}>Tempo sobre distância (ToD)</option><option value="tot" ${E.tm&&E.tm.m==='tot'?'selected':''}>Tempo sobre tempo (ToT)</option></select></label>
+     ${TM?`<label class="fld" style="margin:0"><span>Distância (milhas)${TM.m==='tot'?' · só ToD':''}</span><input data-tm="d" value="${esc(TM.d||'')}" inputmode="decimal" style="width:6em"></label>
+     <label class="fld" style="margin:0"><span>Hora de largada (hh:mm:ss)</span><input data-tm="l" value="${esc(TM.l||'')}" placeholder="12:00:00" inputmode="numeric" style="width:8em"></label>`:''}</div>
+     ${TM?`<p class="note" style="margin-bottom:0">${TM.m==='tod'?'TC = tempo real − ToD × distância + penalização.':'TC = tempo real × ToT + penalização.'} Rating do certificado do ano, all purpose; fica guardado nesta prova. Os barcos ficam ordenados pelo tempo corrigido. Barcos sem rating (pendentes) não entram.${hmsPar(TM.l)==null?' <b>Falta a hora de largada.</b>':''}${TM.m==='tod'&&numRat(TM.d)==null?' <b>Falta a distância.</b>':''}</p>`:'<p class="note" style="margin-bottom:0">Sem método, a classificação segue a ordem de chegada escrita abaixo.</p>'}</div>`:''}
    ${fotoOn()?`<div class="row" style="margin:14px 0"><label class="btn" for="photoCam">Tirar fotografia</label><input id="photoCam" type="file" accept="image/*" capture="environment" style="display:none"><label class="btn" for="photoIn">Escolher da galeria</label><input id="photoIn" type="file" accept="image/*" style="display:none">
      <label class="row mute" style="gap:6px"><input type="checkbox" id="careful" ${E.careful?'checked':''}> leitura cuidadosa (mais lenta)</label></div>`:'<p class="mute">A leitura automática de fotografias não está disponível aqui; escreva as velas à mão.</p>'}
    ${E.photoUrl?`<p><img class="photo" src="${esc(E.photoUrl)}" alt="Folha de chegadas"></p>`:''}
@@ -2297,17 +2332,22 @@ function raceEditor(){
    ${E.sugestao?(()=>{ const g=E.sugestao, nm=esc(cls(g.cls).name); return `<div class="msg warn">Esta folha parece ser de <b>${nm}</b>: ${g.n} das ${g.total} velas lidas estão inscritas nessa classe, e não em ${esc(c.name)}. ${g.publicada?`Esta regata já está publicada em ${esc(c.name)}: feche sem gravar e abra uma regata nova de ${nm}.`:`<button class="pri sm" data-act="mudarfrota">Mudar para ${nm} R${racesOf(g.cls,E.stage).length+1}</button> <button class="sm ghost" data-act="ignorarfrota">Manter em ${esc(c.name)}</button>`}</div>`; })():''}
    ${E.mista?`<div class="msg ok">Folha mista: estes barcos vieram da mesma folha de ${esc(E.mista)}. Os lugares abaixo já são só desta classe.</div>`:''}
    ${E.outras?.length?`<div class="msg warn">Esta folha tem também ${E.outras.map(o=>`<b>${o.lines.length} barco(s) de ${esc(cls(o.cls).name)}</b> (velas ${o.lines.map(l=>esc(l.sail)+(l.code?' '+l.code:'')).join(', ')})`).join(' e ')}. Foram separados desta lista; ${E.lines.length?'depois de publicar esta regata abre-se':'ao carregar em «Publicar provisória» abre-se'} a regata ${E.outras.map(o=>esc(cls(o.cls).name)+' R'+(racesOf(o.cls,E.stage).length+1)).join(' e ')} com esses barcos, pela mesma ordem, para conferir e publicar. <button class="sm ghost" data-act="naoseparar">Não criar (ignorar esses barcos)</button></div>`:''}
-   <div class="scroll"><table><thead><tr><th class="n">Lugar</th><th>Vela</th><th>Atleta</th><th>Código</th>${isAdmin()?'<th>Empate</th>':''}<th></th></tr></thead><tbody>
-   ${E.lines.map((l,i)=>{ const fin=!l.code||l.code==='SCP'; if(fin&&!l.tie) pos++; const ok=!!l.e;
+   <div class="scroll"><table><thead><tr><th class="n">Lugar</th><th>Vela</th><th>Atleta</th><th>Código</th>${TM?'<th>Chegada</th><th class="n" title="Penalização em segundos">Pen. (s)</th><th class="n">Tempo real</th><th class="n">T. corrigido</th><th class="n">Dif. 1.º</th>':''}${isAdmin()&&!TM?'<th>Empate</th>':''}<th></th></tr></thead><tbody>
+   ${E.lines.map((l,i)=>{ const fin=(!l.code||l.code==='SCP')&&!l.pend; if(fin&&!l.tie) pos++; const ok=!!l.e;
+     const tmc=TM?(l.pend?`<td colspan="5"><span class="bad">Rating pendente: não entra na classificação desta prova.</span></td>`
+       :`<td>${(l.code&&l.code!=='SCP')?'':`<input class="small" style="width:7em" data-line="${l.k}" data-f="ch" value="${esc(l.ch||'')}" placeholder="hh:mm:ss" title="Se chegar no dia seguinte e a prova durar mais de 24 h, escreva +1 antes da hora (ex.: +1 06:12:00)" inputmode="numeric" aria-label="Hora de chegada">`}</td>
+       <td class="n">${(l.code&&l.code!=='SCP')?'':`<input class="small" style="width:4.5em" data-line="${l.k}" data-f="pn" value="${esc(l.pn||'')}" inputmode="decimal" aria-label="Penalização em segundos">`}</td>
+       <td class="n">${l.tr!=null?hmsTxt(l.tr):''}</td><td class="n">${l.tc!=null?hmsTxt(l.tc):(fin&&!l.code?'<span class="mute">falta hora</span>':'')}</td><td class="n">${l.tc!=null&&t1?hmsTxt(l.tc-t1.tc):''}</td>`):'';
      return `<tr><td class="n">${fin?pos:'—'}</td><td><input class="sail" data-line="${l.k}" data-f="sail" value="${esc(l.sail)}" inputmode="numeric" aria-label="Vela">${l.doubt?' <span class="bad" title="leitura duvidosa">?</span>':''}</td>
        <td>${opt(l)}${!ok?' <span class="bad">!</span>':''}${l.nota?`<div class="note">${esc(l.nota)}</div>`:''}</td>
        <td><select data-line="${l.k}" data-f="code" aria-label="Código"><option value="">chegou</option>${CODES.map(k=>`<option ${l.code===k?'selected':''}>${k}</option>`).join('')}</select>${l.code==='SCP'?` <input class="small" style="width:4.5em" data-line="${l.k}" data-f="pct" value="${esc(l.pct||20)}" inputmode="decimal" aria-label="Penalização em %" title="Penalização em % dos barcos inscritos (regra 44.3), decidida pela Comissão de Protestos"> %`:''}</td>
-       ${isAdmin()?`<td><input type="checkbox" data-line="${l.k}" data-f="tie" ${l.tie?'checked':''} ${i&&fin?'':'disabled'} aria-label="empatado com o anterior" title="Empate na linha de chegada (regra A7)"></td>`:''}
-       <td><button class="sm ghost" data-act="up" data-k="${l.k}" aria-label="subir">↑</button><button class="sm ghost" data-act="down" data-k="${l.k}" aria-label="descer">↓</button><button class="sm ghost" data-act="rmline" data-k="${l.k}" aria-label="apagar">✕</button></td></tr>`; }).join('')}
+       ${tmc}${isAdmin()&&!TM?`<td><input type="checkbox" data-line="${l.k}" data-f="tie" ${l.tie?'checked':''} ${i&&fin?'':'disabled'} aria-label="empatado com o anterior" title="Empate na linha de chegada (regra A7)"></td>`:''}
+       <td>${TM?'':`<button class="sm ghost" data-act="up" data-k="${l.k}" aria-label="subir">↑</button><button class="sm ghost" data-act="down" data-k="${l.k}" aria-label="descer">↓</button>`}<button class="sm ghost" data-act="rmline" data-k="${l.k}" aria-label="apagar">✕</button></td></tr>`; }).join('')}
    </tbody></table></div>
    <div class="row" style="margin-top:10px"><input class="sail" id="addSail" placeholder="vela" inputmode="numeric"><button data-act="addline">+ Acrescentar chegada</button></div>
    ${isAdmin()?`<details style="margin-top:10px"${E.colar?' open':''}><summary>Colar lista de velas (ARVS)</summary><p class="note">Velas pela ordem de chegada, separadas por espaços, vírgulas ou linhas. Um código (DNF, OCS…) a seguir à vela aplica-se a essa vela. Velas de ${esc(familia(E.cls).map(id=>cls(id).name).join(' / '))} são separadas pela classe em que estão inscritas.</p>
      <textarea id="listaVelas" rows="3" style="width:100%" placeholder="2805, 3120, 2977, 3301 DNF">${esc(E.colar||'')}</textarea><div class="row" style="margin-top:6px"><button data-act="colarlista">Preencher a partir da lista</button></div></details>`:''}
+   ${semRat.length?`<div class="msg warn">Sem rating (pendente), não entram nesta prova: ${semRat.map(e=>esc((e.sail?e.sail+' ':'')+e.name)).join(', ')}. Entram quando a ARVS ou a organização definir o rating.</div>`:''}
    ${missing.length?`<h3>Inscritos sem resultado nesta regata (contam DNF)</h3><div class="row">${missing.map(e=>`<span class="card" style="padding:6px 10px">${esc(e.sail)} ${esc(e.name)} <button class="sm" data-act="addcode" data-e="${e.id}" data-code="DNS">DNS</button><button class="sm" data-act="addcode" data-e="${e.id}" data-code="DNF">DNF</button><button class="sm" data-act="addcode" data-e="${e.id}" data-code="">chegou</button></span>`).join('')}</div>`:''}
    ${(()=>{ const others=ents.filter(e=>!used.has(e.id)&&!missing.includes(e)); return others.length?`<details style="margin-top:10px"><summary>Outros inscritos da classe (${others.length})</summary><div class="row" style="margin-top:8px">${others.map(e=>`<span class="card" style="padding:6px 10px">${esc(e.sail)} ${esc(e.name)} <button class="sm" data-act="addcode" data-e="${e.id}" data-code="">chegou</button><button class="sm" data-act="addcode" data-e="${e.id}" data-code="DNF">DNF</button></span>`).join('')}</div></details>`:''; })()}
    <div class="row" style="margin-top:18px"><button class="pri" data-act="saverace">Publicar provisória</button><span class="note">A página pública atualiza logo. Pode corrigir depois.</span></div></div>`;
@@ -3291,10 +3331,15 @@ Responde só com JSON neste formato: {"linhas":[{"vela":"2805","codigo":"",${mul
     V.msg=['err',t[e?.code]||'A leitura falhou ('+(e?.code||'erro')+'). Tente outra vez.']; }
   stash({race:editorToRace(E,true)}); render();
 }
-function editorToRace(E,draft){ return {id:E.id,stage:E.stage,cls:E.cls,n:E.n,photo:E.photo||null,dia:E.dia||'',ult:/^\d{2}:\d{2}$/.test(E.ult||'')?E.ult:'',status:'provisoria',by:CAP.me||null,at:draft?'draft':nowTxt(),
-  results:E.lines.filter(l=>l.e).map(l=>{ const o={e:l.e,sail:l.sail}; if(l.code) o.code=l.code; if(l.tie) o.tie=true; if(l.pts&&l.code==='RDG') o.pts=l.pts; if(l.code==='SCP'&&l.pct&&+l.pct!==20) o.pct=+l.pct; if(l.jury) o.jury=l.jury; return o; })}; }
-function openEditor(r){ const lines=r.results.map(x=>({k:uid(),sail:x.sail||entryById(r.cls,x.e).sail,e:x.e,code:x.code||'',tie:!!x.tie,doubt:false,pts:x.pts,pct:x.pct,jury:x.jury}));
-  V.editor={id:r.id,stage:r.stage,cls:r.cls,n:r.n,photo:r.photo,photoUrl:r.photo?'/_blob/'+r.photo:null,lines,careful:false,dia:r.dia||'',ult:r.ult||''}; }
+function editorToRace(E,draft){ calcTempos(E); const TM=MOD==='cru'&&E.tm&&E.tm.m?E.tm:null;
+  const r={id:E.id,stage:E.stage,cls:E.cls,n:E.n,photo:E.photo||null,dia:E.dia||'',ult:/^\d{2}:\d{2}$/.test(E.ult||'')?E.ult:'',status:'provisoria',by:CAP.me||null,at:draft?'draft':nowTxt(),
+  results:E.lines.filter(l=>l.e&&!l.pend).map(l=>{ const o={e:l.e,sail:l.sail}; if(l.code) o.code=l.code; if(l.tie) o.tie=true; if(l.pts&&l.code==='RDG') o.pts=l.pts; if(l.code==='SCP'&&l.pct&&+l.pct!==20) o.pct=+l.pct; if(l.jury) o.jury=l.jury;
+    if(TM){ if(l.ch) o.ch=String(l.ch).trim(); if(parseFloat(String(l.pn||'').replace(',','.'))>0) o.pn=parseFloat(String(l.pn).replace(',','.')); if(l.rt) o.rt={tod:l.rt.tod,tot:l.rt.tot}; if(l.tc!=null){ o.tr=Math.round(l.tr); o.tc=Math.round(l.tc*10)/10; } }
+    return o; })};
+  if(TM) r.tm={m:TM.m,d:String(TM.d||'').trim(),l:String(TM.l||'').trim()};
+  return r; }
+function openEditor(r){ const lines=r.results.map(x=>({k:uid(),sail:x.sail||entryById(r.cls,x.e).sail,e:x.e,code:x.code||'',tie:!!x.tie,doubt:false,pts:x.pts,pct:x.pct,jury:x.jury,ch:x.ch||'',pn:x.pn||'',rt:x.rt?{tod:x.rt.tod,tot:x.rt.tot}:undefined}));
+  V.editor={id:r.id,stage:r.stage,cls:r.cls,n:r.n,photo:r.photo,photoUrl:r.photo?'/_blob/'+r.photo:null,lines,careful:false,dia:r.dia||'',ult:r.ult||'',tm:r.tm?{m:r.tm.m||'',d:r.tm.d||'',l:r.tm.l||''}:{m:'',d:'',l:''}}; }
 
 /* ---------- Júri, documentos das etapas e utilizadores (servidor Google) ---------- */
 const CARGOS={PCR:'Presidente da Comissão de Regatas',MCR:'Membro da Comissão de Regatas',PCP:'Presidente da Comissão de Protestos',MCP:'Membro da Comissão de Protestos'};
@@ -3594,7 +3639,7 @@ document.addEventListener('click', async ev=>{
     await save('Classes e escalões: categorias e idade máxima'); return; }
   if(a==='savepdflink'){ const v=$('#pdfLink').value.trim(); if(v&&!/^https:\/\//.test(v)){ V.msg=['err','O link tem de começar por https://']; render(); return; } S.pdfLink=v; await save(); return; }
   if(a==='request'){ const club=$('#reqClub').value; S.pending=S.pending||{}; S.pending[CAP.me]={club,at:nowTxt()}; await save(); return; }
-  if(a==='newrace'){ const n=racesOf(V.cls,V.stage).length+1; V.editor={id:uid(),stage:V.stage,cls:V.cls,n,lines:[],careful:false,dia:hojeISO(),ult:''}; V.msg=null; render(); return; }
+  if(a==='newrace'){ const n=racesOf(V.cls,V.stage).length+1; V.editor={id:uid(),stage:V.stage,cls:V.cls,n,lines:[],careful:false,dia:hojeISO(),ult:'',tm:{m:MOD==='cru'?'tod':'',d:'',l:''}}; V.msg=null; render(); return; }
   if(a==='closeeditor'){ V.editor=null; V.msg=null; clearDraft(); render(); return; }
   if(a==='editrace'){ openEditor(S.races.find(r=>r.id===t.dataset.id)); V.msg=null; render(); return; }
   if(a==='delrace'){ const r=S.races.find(x=>x.id===t.dataset.id); askConfirm(`Apagar a regata R${r.n} de ${cls(r.cls).name}?`, async()=>{ S.races=S.races.filter(x=>x!==r); renumber(r.cls,r.stage); await save(`${cls(r.cls).name} · ${stage(r.stage).name} · regata R${r.n} apagada`); }); return; }
@@ -3741,11 +3786,14 @@ document.addEventListener('change', ev=>{
   if(t.dataset&&t.dataset.docrep&&t.files?.[0]){ docOfEnviar(stage(V.stage),t.files[0],{replaceId:t.dataset.docrep}); return; }
   if(t.dataset.usr&&t.dataset.f==='ac'){ usrAcMudou(t); return; }
   if(t.id==='careful'&&V.editor){ V.editor.careful=t.checked; return; }
+  if(t.dataset.tm&&V.editor){ V.editor.tm=V.editor.tm||{m:'',d:'',l:''}; V.editor.tm[t.dataset.tm]=t.value.trim(); stash({race:editorToRace(V.editor,true)}); render(); return; }
   if(t.dataset.line&&V.editor){ const l=lineOf(t.dataset.line); if(!l) return;
     if(t.dataset.f==='sail'){ l.sail=t.value.trim(); const m=S.entries[V.editor.cls].filter(e=>normSail(e.sail)===normSail(l.sail)); l.e=m.length===1?m[0].id:''; l.doubt=m.length!==1; }
     else if(t.dataset.f==='e'){ l.e=t.value; l.doubt=false; }
     else if(t.dataset.f==='code'){ l.code=t.value; delete l.jury; if(l.code&&l.code!=='SCP'){ l.tie=false; V.editor.lines=V.editor.lines.filter(x=>x!==l).concat([l]); } }
     else if(t.dataset.f==='tie'){ l.tie=t.checked; }
+    else if(t.dataset.f==='ch'){ l.ch=t.value.trim(); }
+    else if(t.dataset.f==='pn'){ l.pn=t.value.trim(); }
     else if(t.dataset.f==='pct'){ const v=parseFloat(t.value.replace(',','.')); l.pct=v>0&&v<=100?v:20; }
     stash({race:editorToRace(V.editor,true)}); render(); }
 });
