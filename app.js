@@ -2263,6 +2263,7 @@ function importarCru(txt,pres){
    O servidor só devolve as linhas dos barcos pedidos. Nada muda até o utilizador aceitar e gravar. */
 const PROP_ERROS={ denied:'Sem permissão (só a ARVS e o clube organizador).', semPasta:'O servidor não encontra a pasta «ORC» no Drive.', semFicheiros:'A pasta «ORC» não tem ficheiros JSON da ORC.', erro:'Pedido inválido.' };
 async function propRatPedir(){
+  V.msg=null;
   const st=stage(V.stage), pres=st?(S.present[st.id]||{}):{}, todos=(S.entries[CLS_ORC]||[]).filter(e=>pres[e.id]);
   const alvo=todos.filter(e=>!e.src&&!e.tot&&!e.tod), manuais=todos.length-alvo.length;
   if(!alvo.length){ V.propRat={err:todos.length?'Os barcos desta etapa já têm rating atribuído. Para procurar outro, retire primeiro o rating ao barco («Limpar rating»).':'Marque primeiro os barcos «Na etapa».'}; render(); return; }
@@ -2286,7 +2287,7 @@ function propRatAplicar(){
   V.propRat=null; V.msg=n?['warn',`${n} rating(s) aplicado(s)${cdl?` (CDL atualizado em ${cdl} barco(s) com certificado próprio)`:''}. Carregue em «Gravar inscritos» para guardar.`]:null; render();
 }
 async function propRatEquiv(id){
-  const P=V.propRat; if(!P||!P.prop) return; propRatLerMarcas(); readEntryInputs(); lerPresCru();
+  const P=V.propRat; if(!P||!P.prop) return; V.msg=null; propRatLerMarcas(); readEntryInputs(); lerPresCru();
   const inp=document.querySelector('[data-eqq="'+id+'"]'), q=String(inp&&inp.value||'').trim(), p=P.prop.find(x=>x.id===id); if(!p) return;
   P.eqmsg=P.eqmsg||{};
   if(q.length<3){ P.eqmsg[id]='Escreva o modelo (por exemplo «Beneteau First 36.7»).'; render(); return; }
@@ -2300,7 +2301,7 @@ async function propRatEquiv(id){
   render();
 }
 document.addEventListener('change', ev=>{ const t=ev.target; if(!t||!t.dataset||!t.dataset.eqsel) return; const P=V.propRat, p=P&&P.prop&&P.prop.find(x=>x.id===t.dataset.eqsel); if(!p||!p.eq) return;
-  propRatLerMarcas(); readEntryInputs(); lerPresCru(); p.eqi=+t.value; p.sel=p.eq[p.eqi]; p.passo=p.sel.passo; render(); });
+  V.msg=null; propRatLerMarcas(); readEntryInputs(); lerPresCru(); p.eqi=+t.value; p.sel=p.eq[p.eqi]; p.passo=p.sel.passo; render(); });
 function propRatPanel(){
   const P=V.propRat; if(!P) return '';
   const cab='<div class="card" style="margin-top:12px"><h3>Propor ratings</h3>', fim='<div class="row" style="margin-top:8px"><button class="ghost" data-act="proprat0">Fechar</button></div></div>';
