@@ -2259,12 +2259,54 @@ function importarCru(txt,pres){
     L.push(e); n++; if(pres&&st){ S.present[st.id]=S.present[st.id]||{}; S.present[st.id][e.id]=true; } });
   return `${n} barco(s) importado(s)${ig?`, ${ig} já existia(m)`:''}.${avisos.length?' Atenção: '+[...new Set(avisos)].join('; ')+'.':''} Carregue em «Gravar inscritos» para guardar.`;
 }
+/* ---------- Propor ratings (ficheiros ORC no Drive, lidos pelo servidor) ----------
+   O servidor só devolve as linhas dos barcos pedidos. Nada muda até o utilizador aceitar e gravar. */
+const PROP_ERROS={ denied:'Sem permissão (só a ARVS e o clube organizador).', semPasta:'O servidor não encontra a pasta «ORC» no Drive.', semFicheiros:'A pasta «ORC» não tem ficheiros JSON da ORC.', erro:'Pedido inválido.' };
+async function propRatPedir(){
+  const st=stage(V.stage), pres=st?(S.present[st.id]||{}):{}, todos=(S.entries[CLS_ORC]||[]).filter(e=>pres[e.id]);
+  const alvo=todos.filter(e=>e.src!=='manual'), manuais=todos.length-alvo.length;
+  if(!alvo.length){ V.propRat={err:todos.length?'Os barcos desta etapa têm todos rating manual, que não é alterado.':'Marque primeiro os barcos «Na etapa».'}; render(); return; }
+  V.propRat={busy:true}; render();
+  try{
+    const r=JSON.parse(await gasCall('propRatings',CAP.code||'',JSON.stringify(alvo.map(e=>({id:e.id,name:e.name,sail:e.sail||'',marca:e.marca||'',modelo:e.modelo||''})))));
+    if(!r.ok){ V.propRat={err:PROP_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').')}; render(); return; }
+    const ok={}; r.prop.forEach(p=>{ ok[p.id]=!!(p.sel&&p.tipo==='proprio'&&!p.avisos.length); });
+    V.propRat={prop:r.prop,fontes:r.fontes,ano:r.ano,ok,manuais};
+  }catch(e){ V.propRat={err:e instanceof SyntaxError?'O servidor ainda não tem esta função: é preciso atualizá-lo (Código.gs) e implementar de novo.':'Não foi possível pedir ao servidor: '+String(e&&e.message||e)}; }
+  render();
+}
+function propRatLerMarcas(){ const P=V.propRat; if(!P||!P.ok) return; document.querySelectorAll('[data-prop]').forEach(i=>{ P.ok[i.dataset.prop]=i.checked; }); }
+function propRatAplicar(){
+  const P=V.propRat; if(!P||!P.prop) return; propRatLerMarcas(); readEntryInputs(); lerPresCru(); let n=0, cdl=0;
+  P.prop.forEach(p=>{ if(!p.sel||!P.ok[p.id]) return; const e=(S.entries[CLS_ORC]||[]).find(x=>x.id===p.id); if(!e||e.src==='manual') return; const c=p.sel;
+    e.tot=String(c.tot); e.tod=String(c.tod); e.src='orc';
+    e.fonte={t:p.tipo,passo:p.passo||'',pais:c.pais,ref:c.ref,data:c.data,nome:c.nome,classe:c.classe};
+    if(p.tipo==='proprio'){ e.open=false; if(c.cdl&&String(e.cdl||'')!==String(c.cdl)){ e.cdl=String(c.cdl); cdl++; } if(!e.anoC&&c.constr>1800) e.anoC=Math.round(c.constr); }
+    n++; });
+  V.propRat=null; V.msg=n?['warn',`${n} rating(s) aplicado(s)${cdl?` (CDL atualizado em ${cdl} barco(s) com certificado próprio)`:''}. Carregue em «Gravar inscritos» para guardar.`]:null; render();
+}
+function propRatPanel(){
+  const P=V.propRat; if(!P) return '';
+  const cab='<div class="card" style="margin-top:12px"><h3>Propor ratings</h3>', fim='<div class="row" style="margin-top:8px"><button class="ghost" data-act="proprat0">Fechar</button></div></div>';
+  if(P.busy) return cab+'<p class="note">A ler os ficheiros ORC…</p></div>';
+  if(P.err) return cab+`<div class="msg warn">${esc(P.err)}</div>`+fim;
+  const ents=S.entries[CLS_ORC]||[], nome=id=>{ const e=ents.find(x=>x.id===id); return e?e.name:'?'; };
+  const dest={POR:'Portugal',ESP:'Espanha',outra:'outra zona'};
+  const lin=P.prop.map(p=>{ const c=p.sel, av=p.avisos.length?`<div class="mute" style="font-size:.9em">⚠ ${p.avisos.map(esc).join('; ')}</div>`:'';
+    if(!c) return `<tr><td class="stick"><b>${esc(nome(p.id))}</b></td><td colspan="5"><span class="mute">Nada encontrado nos ficheiros (últimos 5 anos). Procure no Sailor Services e insira o rating à mão.</span>${av}</td><td></td></tr>`;
+    const tipo=p.tipo==='proprio'?'Certificado próprio':`Mesmo modelo, ${dest[p.passo]||''}${p.cand.length>1?` (mais penalizante de ${p.cand.length})`:''}`;
+    return `<tr><td class="stick"><b>${esc(nome(p.id))}</b></td><td>${tipo}${av}</td><td>${esc(c.nome)} <span class="mute">${esc(c.classe)} · ${esc(c.pais)} · ${esc(c.tipo)} · ${esc(c.data)}</span></td><td>${esc(c.cdl==null?'':String(c.cdl).replace('.',','))}</td><td>${esc(String(c.tod).replace('.',','))}</td><td>${esc(String(c.tot).replace('.',','))}</td><td><input type="checkbox" data-prop="${esc(p.id)}" ${P.ok[p.id]?'checked':''} aria-label="aplicar a ${esc(nome(p.id))}"></td></tr>`; }).join('');
+  const fx=P.fontes.map(f=>`${esc(f.ficheiro)} (${f.n} certificados, ${esc(f.modif)})`).join('; ');
+  return cab+`<p class="note">Ordem do aditamento: certificado próprio e, sem ele, o mesmo modelo em Portugal, em Espanha e noutra zona (últimos 5 anos). Em cada passo vale o certificado mais penalizante (ToT mais alto). Só propõe: nada muda até aceitar e gravar. Vêm marcados os certificados próprios sem avisos; confirme os outros. Os certificados próprios passam o barco a «Certificado» e atualizam o CDL; o rating pelo modelo mantém o «ORC Open». Ficheiros: ${fx}.${P.manuais?` ${P.manuais} barco(s) com rating manual não entram.`:''}</p>
+   <div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Proposta</th><th>Certificado</th><th>CDL</th><th>ToD</th><th>ToT</th><th>Aplicar</th></tr></thead><tbody>${lin}</tbody></table></div>
+   <div class="row" style="margin-top:8px"><button class="pri" data-act="propratok">Aplicar os marcados</button><button class="ghost" data-act="proprat0">Fechar</button></div></div>`;
+}
 function secInscritosCru(){
   usaCls(clsCampeonato()); const ents=(S.entries[CLS_ORC]||[]).slice().sort(bySailClub), pr=ratingPode(), gel=false;
   const st=stage(V.stage)||S.stages.filter(s=>!s.prova)[0], pres=st?(S.present[st.id]||{}):{};
   if(st&&V.stage!==st.id) V.stage=st.id;
   const podeInsc=e=>!!st&&(canStage(st)||canEntry(e));
-  const origem=e=>e.src==='manual'?'Manual':e.open?'ORC Open':'Certificado';
+  const origem=e=>e.src==='manual'?'Manual':e.src==='orc'&&e.fonte?(e.fonte.t==='proprio'?`ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4))}`:`Modelo ${esc(e.fonte.nome||'')} (${esc(e.fonte.pais||'')})`):e.open?'ORC Open':'Certificado';
   return `${st?stageSelect(()=>true):''}<p class="note">${ents.length} barco(s) na base. ${isAdmin()?'Pode alterar todos.':'Pode alterar os barcos do seu clube.'} A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'O rating só é alterado pela ARVS e pelo clube organizador.'} A vela é facultativa (nem todos os barcos a têm). A marca e o modelo (por exemplo Elan e 333) servem para procurar certificados de barcos iguais. O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
    <div class="scroll"><table><thead><tr><th>Na etapa</th><th title="Facultativo">Vela</th><th class="stick">Barco</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th><th></th></tr></thead><tbody>
    ${ents.map(e=>{ const ed=canEntry(e), er=ed&&pr, v=(f,w)=>ed?`<input${w?` style="width:${w}"`:''} data-ent="${e.id}" data-f="${f}" value="${esc(e[f]||'')}">`:esc(e[f]||'');
@@ -2276,9 +2318,10 @@ function secInscritosCru(){
      <td><input type="checkbox" data-ent="${e.id}" data-f="sb" ${e.sb?'checked':''} ${ed?'':'disabled'} aria-label="Sportboat"></td>
      <td><input type="checkbox" data-ent="${e.id}" data-f="cert" ${e.open?'':'checked'} ${er?'':'disabled'} aria-label="com certificado"></td>
      <td>${rt('tot')}</td><td>${rt('tod')}</td><td>${origem(e)}</td>
-     <td>${er&&e.src==='manual'?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o valor manual">Limpar manual</button>`:''}${ed?`<button class="sm ghost" data-act="delent" data-id="${e.id}">Retirar</button>`:''}</td></tr>`; }).join('')}
+     <td>${er&&(e.src==='manual'||e.src==='orc')?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o rating deste barco">${e.src==='orc'?'Limpar rating':'Limpar manual'}</button>`:''}${ed?`<button class="sm ghost" data-act="delent" data-id="${e.id}">Retirar</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
-   <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo barco</button><button data-act="impcru">Importar lista</button><button class="pri" data-act="saveents">Gravar inscritos</button></div>
+   <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo barco</button><button data-act="impcru">Importar lista</button>${pr&&CAP.gas&&CAP.code?'<button data-act="proprat" title="Propõe o rating a partir dos ficheiros ORC guardados no Drive">Propor ratings</button>':''}<button class="pri" data-act="saveents">Gravar inscritos</button></div>
+   ${propRatPanel()}
    ${V.impCru?`<div class="card" style="margin-top:12px"><h3>Importar lista de barcos</h3><p class="note">Cole linhas com colunas separadas por tabulação (copiadas do Excel), por esta ordem: <b>Vela, Barco, Marca, Modelo, Timoneiro, Clube, Ano, CDL</b>. A vela, a marca, o modelo, o timoneiro, o clube, o ano e o CDL podem ficar vazios. Os barcos entram como «ORC Open» e sem rating. Barcos com o mesmo nome (e clube) que já existem são ignorados. Depois carregue em «Gravar inscritos».</p><textarea id="impCruTxt" rows="8" style="width:100%"></textarea><label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="impCruPres"> Inscrever também em ${st?esc(st.name):'—'}</label><div class="row" style="margin-top:8px"><button class="pri" data-act="impcrurun">Importar</button><button class="ghost" data-act="impcru">Fechar</button></div></div>`:''}`;
 }
 
@@ -3498,7 +3541,10 @@ document.addEventListener('click', async ev=>{
   if(a==='cains'){ await caInscrever(t.dataset.k); return; }
   if(a==='impcru'){ readEntryInputs(); lerPresCru(); V.impCru=!V.impCru; render(); return; }
   if(a==='impcrurun'){ readEntryInputs(); lerPresCru(); const tx=document.getElementById('impCruTxt').value, pr=document.getElementById('impCruPres').checked; V.impCru=false; V.msg=['warn',importarCru(tx,pr)]; render(); return; }
-  if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ delete e.tot; delete e.tod; delete e.src; } render(); return; }
+  if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ if(e.fonte&&e.fonte.t==='proprio') e.open=true; delete e.tot; delete e.tod; delete e.src; delete e.fonte; } render(); return; }
+  if(a==='proprat'){ readEntryInputs(); lerPresCru(); await propRatPedir(); return; }
+  if(a==='proprat0'){ V.propRat=null; render(); return; }
+  if(a==='propratok'){ propRatAplicar(); return; }
   if(a==='saveents'&&CRU){ readEntryInputs(); lerPresCru(); const L=S.entries[V.cls], mau=L.find(e=>!e.name||e.name==='NOVO BARCO'||['tot','tod'].some(f=>e[f]&&numRat(e[f])==null));
     if(mau){ V.msg=['err',`Barco «${mau.name||mau.sail||'sem nome'}»: preencha o nome do barco (a vela é facultativa) e use números no rating (ex.: 1,0090 e 594,7).`]; render(); return; }
     const rep=L.find((e,i)=>String(e.sail||'').trim()&&L.some((o,j)=>j<i&&String(o.sail).trim().toUpperCase()===String(e.sail).trim().toUpperCase()&&o.club===e.club));
