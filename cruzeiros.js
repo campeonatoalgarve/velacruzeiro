@@ -103,10 +103,14 @@ window.CRUZEIROS = function (A) {
   }
 
   const emPreparacao = '<div class="empty">A inscrição de barcos está em preparação.</div>';
-  function lista() {
-    const L = barcos().slice().sort((a, b) => String(a.club).localeCompare(String(b.club)) || String(a.name).localeCompare(String(b.name), 'pt'));
-    if (!L.length) return emPreparacao;
-    return `<div class="scroll"><table><thead><tr><th class="n">#</th><th class="stick">Embarcação</th><th>Vela</th><th>Clube</th><th>Classe</th></tr></thead><tbody>${L.map((e, i) => `<tr><td class="n">${i + 1}</td><td class="stick big">${esc(e.name)}</td><td>${esc(e.sail)}</td><td>${esc(e.club)}</td><td>${e.open ? 'ORC Open' : 'ORC'}</td></tr>`).join('')}</tbody></table></div>`;
+  const rat = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return x > 0 ? String(x).replace('.', ',') : '—'; };
+  /* Barcos inscritos numa etapa (S.present) ou, sem etapa, todos os da base. */
+  function lista(stId) {
+    let L = barcos();
+    if (stId) { const p = S.present[stId] || {}; L = L.filter(e => p[e.id]); }
+    L = L.slice().sort((a, b) => String(a.club).localeCompare(String(b.club)) || String(a.name).localeCompare(String(b.name), 'pt'));
+    if (!L.length) return '<div class="empty">Ainda não há barcos inscritos' + (stId ? ' nesta etapa' : '') + '.</div>';
+    return `<div class="scroll"><table><thead><tr><th class="n">#</th><th class="stick">Embarcação</th><th>Vela</th><th>Modelo</th><th>Clube</th><th>Classe</th><th class="n">CDL</th><th class="n">ToT</th><th class="n">ToD</th></tr></thead><tbody>${L.map((e, i) => `<tr><td class="n">${i + 1}</td><td class="stick big">${esc(e.name)}</td><td>${esc(e.sail)}</td><td>${esc(e.modelo || '')}</td><td>${esc(e.club)}</td><td>${e.open ? 'ORC Open' : 'ORC'}</td><td class="n">${rat(e.cdl)}</td><td class="n">${rat(e.tot)}</td><td class="n">${rat(e.tod)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   return { CLS, grupo, nome: g => NOMES[grupo(g)], chips, etapa, ranking, tabela, semGrupo, lista, emPreparacao, distribui };

@@ -1595,7 +1595,7 @@ const sailAt = (e,stId) => (stId&&e.sailHist&&e.sailHist[stId])||e.sail;
 const sailNum = x => { const m=String(x||'').match(/\d+/); return m?+m[0]:Infinity; };
 const bySailClub = (a,b) => String(a.club).localeCompare(String(b.club))||(sailNum(a.sail)-sailNum(b.sail))||String(a.sail).localeCompare(String(b.sail))||String(a.name).localeCompare(String(b.name));
 function listaInscritos(st,clsId){
-  if(cruDe(clsId)) return CRU.lista();
+  if(cruDe(clsId)) return CRU.lista(st.id);
   const nx=nextStage(); if(!st.prova&&(!nx||nx.id!==st.id)){ const L0=etapas(), i=L0.indexOf(st), p=L0[i-1];
     return `<div class="empty">${p&&!stageStarted(p)?'A lista de inscritos desta etapa abre quando terminar a etapa anterior.':'A lista de inscritos abre quando a etapa anterior estiver confirmada.'}</div>`; }
   const yr=stageYear(st); let L=stageList(st.id,clsId).slice().sort(bySailClub);
@@ -2221,7 +2221,7 @@ function secPresencas(){
    <div class="row" style="margin-top:12px"><button class="pri" data-act="savepres">Gravar presenças</button></div>`;
 }
 function secInscritos(){
-  if(CRU) return CRU.emPreparacao;
+  if(CRU) return secInscritosCru();
   if(!cls(V.cls)) usaCls(clsCampeonato());
   const c=cls(V.cls), ents=S.entries[V.cls].slice().sort(bySailClub), ry=refYear();
   const proprias=S.stages.filter(st=>st.prova&&classesDe(st).some(k=>k.prova)).map(st=>`<p class="note" style="margin:8px 0 2px"><b>${esc(st.name)}</b> · lista própria</p>${clsTabs(V.cls,'data-cls',classesDe(st).filter(k=>k.prova))}`).join('');
@@ -2236,6 +2236,34 @@ function secInscritos(){
      <td>${ed?`<button class="sm ghost" data-act="delent" data-id="${e.id}">Retirar</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
    <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo atleta</button><button class="pri" data-act="saveents">Gravar inscritos</button></div>`;
+}
+
+/* ---------- Cruzeiros: barcos e inscrição por etapa (só nesta página) ----------
+   Os barcos são S.entries['cru-orc']: {id,sail,name,modelo,club,anoC,cdl,sb,open,tot,tod,src}. open = sem certificado ORC válido («ORC Open»);
+   tot/tod = rating (ToT e ToD); src='manual' quando o valor foi inserido à mão (só a ARVS e o clube organizador). A inscrição na etapa é S.present[etapa][barco]. */
+const ratingPode = () => isAdmin() || (V.role==='club' && S.stages.some(st=>!st.prova&&ehOrg(st,V.club)));
+const numRat = v => { const x=parseFloat(String(v==null?'':v).replace(',','.')); return isFinite(x)&&x>0?x:null; };
+const fRat = v => { const x=numRat(v); return x==null?'':String(x).replace('.',','); };
+function secInscritosCru(){
+  usaCls(clsCampeonato()); const ents=(S.entries[CLS_ORC]||[]).slice().sort(bySailClub), pr=ratingPode(), gel=false;
+  const st=stage(V.stage)||S.stages.filter(s=>!s.prova)[0], pres=st?(S.present[st.id]||{}):{};
+  if(st&&V.stage!==st.id) V.stage=st.id;
+  const podeInsc=e=>!!st&&(canStage(st)||canEntry(e));
+  const origem=e=>e.src==='manual'?'Manual':e.open?'ORC Open':'Certificado';
+  return `${st?stageSelect(()=>true):''}<p class="note">${ents.length} barco(s) na base. ${isAdmin()?'Pode alterar todos.':'Pode alterar os barcos do seu clube.'} A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'O rating só é alterado pela ARVS e pelo clube organizador.'} O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
+   <div class="scroll"><table><thead><tr><th>Na etapa</th><th>Vela</th><th class="stick">Barco</th><th>Modelo</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th><th></th></tr></thead><tbody>
+   ${ents.map(e=>{ const ed=canEntry(e), er=ed&&pr, v=(f,w)=>ed?`<input${w?` style="width:${w}"`:''} data-ent="${e.id}" data-f="${f}" value="${esc(e[f]||'')}">`:esc(e[f]||'');
+     const rt=(f)=>er?`<input class="small" data-ent="${e.id}" data-f="${f}" data-orig="${esc(fRat(e[f]))}" value="${esc(fRat(e[f]))}" inputmode="decimal">`:esc(fRat(e[f]))||'<span class="mute">—</span>';
+     return `<tr><td><input type="checkbox" data-pres="${e.id}" ${pres[e.id]?'checked':''} ${podeInsc(e)?'':'disabled'} aria-label="inscrito na etapa"></td>
+     <td>${v('sail','5em')}</td><td class="stick">${v('name','12em')}</td><td>${v('modelo','9em')}</td>
+     <td>${isAdmin()?`<select data-ent="${e.id}" data-f="club">${S.clubs.map(k=>`<option value="${k.code}" ${k.code===e.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select>`:esc(e.club)}</td>
+     <td>${v('anoC','4em')}</td><td>${v('cdl','4em')}</td>
+     <td><input type="checkbox" data-ent="${e.id}" data-f="sb" ${e.sb?'checked':''} ${ed?'':'disabled'} aria-label="Sportboat"></td>
+     <td><input type="checkbox" data-ent="${e.id}" data-f="cert" ${e.open?'':'checked'} ${er?'':'disabled'} aria-label="com certificado"></td>
+     <td>${rt('tot')}</td><td>${rt('tod')}</td><td>${origem(e)}</td>
+     <td>${er&&e.src==='manual'?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o valor manual">Limpar manual</button>`:''}${ed?`<button class="sm ghost" data-act="delent" data-id="${e.id}">Retirar</button>`:''}</td></tr>`; }).join('')}
+   </tbody></table></div>
+   <div class="row" style="margin-top:12px"><button data-act="addent">+ Novo barco</button><button class="pri" data-act="saveents">Gravar inscritos</button></div>`;
 }
 
 /* ---------- Atletas do clube (ficha permanente: a ARVS vê todos) ----------
@@ -3392,6 +3420,7 @@ document.addEventListener('click', async ev=>{
   if(a==='presall'||a==='presnone'){ document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled) i.checked=a==='presall'; }); return; }
   if(a==='savepres'){ const st=stage(V.stage); S.present[st.id]=S.present[st.id]||{}; document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled){ if(i.checked) S.present[st.id][i.dataset.pres]=true; else delete S.present[st.id][i.dataset.pres]; } });
     await save(`${st.name} · ${cls(V.cls).name}: presenças atualizadas`); return; }
+  if(a==='addent'&&CRU){ readEntryInputs(); lerPresCru(); S.entries[V.cls].push({id:V.cls+'-n'+uid(),sail:'',name:'NOVO BARCO',club:isAdmin()?'':V.club,open:true,sb:false}); render(); return; }
   if(a==='addent'){ S.entries[V.cls].push({id:V.cls+'-n'+uid(),sail:'',name:'NOVO ATLETA',ld:'',club:isAdmin()?'':V.club,cats:[]}); render(); return; }
   if(a==='delent'){ const e=entryById(V.cls,t.dataset.id); const used=S.races.some(r=>r.results.some(x=>x.e===e.id));
     if(used){ V.msg=['err',`${e.name} já tem resultados e não pode ser retirado. Fale com a ARVS.`]; render(); return; }
@@ -3451,6 +3480,12 @@ document.addEventListener('click', async ev=>{
   if(a==='careler'){ CA={tk:null,c:null,err:'',busy:false}; render(); return; }
   if(a==='cavsave'){ await caGravar(); return; }
   if(a==='cains'){ await caInscrever(t.dataset.k); return; }
+  if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ delete e.tot; delete e.tod; delete e.src; } render(); return; }
+  if(a==='saveents'&&CRU){ readEntryInputs(); lerPresCru(); const L=S.entries[V.cls], mau=L.find(e=>!e.sail||!e.name||e.name==='NOVO BARCO'||['tot','tod'].some(f=>e[f]&&numRat(e[f])==null));
+    if(mau){ V.msg=['err',`Barco «${mau.name||mau.sail||'sem nome'}»: preencha a vela e o nome e use números no rating (ex.: 1,0090 e 594,7).`]; render(); return; }
+    const rep=L.find((e,i)=>L.some((o,j)=>j<i&&String(o.sail).trim().toUpperCase()===String(e.sail).trim().toUpperCase()&&o.club===e.club));
+    if(rep){ V.msg=['err',`A vela ${rep.sail} está repetida no clube ${rep.club}.`]; render(); return; }
+    await save('Cruzeiros: barcos e inscrições atualizados'); return; }
   if(a==='saveents'){ readEntryInputs(); const ch=[]; S.entries[V.cls].forEach(e=>{ if('_nasc' in e){ ch.push({k:nascKey(e),d:e._nasc}); delete e._nasc; } });
     const ok=await save(`${cls(V.cls).name}: inscritos atualizados`); if(ok&&ch.length) await saveNasc(ch); return; }
   if(a==='approve'){ const p=S.pending[t.dataset.id]; S.users=S.users||{}; S.users[t.dataset.id]={club:p.club}; delete S.pending[t.dataset.id]; await save(); return; }
@@ -3482,7 +3517,13 @@ document.addEventListener('change', ev=>{
     else if(t.dataset.f==='pct'){ const v=parseFloat(t.value.replace(',','.')); l.pct=v>0&&v<=100?v:20; }
     stash({race:editorToRace(V.editor,true)}); render(); }
 });
+function lerPresCru(){ const st=stage(V.stage); if(!st) return; S.present[st.id]=S.present[st.id]||{}; document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled){ if(i.checked) S.present[st.id][i.dataset.pres]=true; else delete S.present[st.id][i.dataset.pres]; } }); }
 function readEntryInputs(){ document.querySelectorAll('[data-ent]').forEach(i=>{ const e=S.entries[V.cls].find(x=>x.id===i.dataset.ent); if(!e) return;
+  if(CRU){ if(i.disabled) return; const f=i.dataset.f;
+    if(f==='cert') e.open=!i.checked; else if(f==='sb') e.sb=i.checked;
+    else if(f==='tot'||f==='tod'){ const v=i.value.trim().replace(',','.'); if(i.value.trim()!==(i.dataset.orig||'')){ if(v) { e[f]=v; e.src='manual'; } else delete e[f]; } }
+    else if(f==='anoC'){ const y=parseInt(i.value,10); if(y>0) e.anoC=y; else delete e.anoC; }
+    else { const v=i.value.trim(); if(v||e[f]!=null) e[f]=v; if(!v&&f!=='sail'&&f!=='name') delete e[f]; } return; }
   if(i.dataset.f==='cat'){ if(i.disabled) return; e.cats=(e.cats||[]).filter(k=>k!==i.dataset.cat); if(i.checked) e.cats.push(i.dataset.cat); }
   else if(i.dataset.f==='birth'){ if(i.disabled) return; const y=birthYear(i.value); if(y&&y>1900) e.birth=y; else delete e.birth; }
   else if(i.dataset.f==='nasc'){ if(i.disabled||i.value===(i.dataset.orig||'')) return; const d=i.value, y=birthYear(d); if(d&&y>1900) e.birth=y; else if(!d) delete e.birth; e._nasc=d; }
