@@ -1595,7 +1595,7 @@ const sailAt = (e,stId) => (stId&&e.sailHist&&e.sailHist[stId])||e.sail;
 const sailNum = x => { const m=String(x||'').match(/\d+/); return m?+m[0]:Infinity; };
 const bySailClub = (a,b) => String(a.club).localeCompare(String(b.club))||(sailNum(a.sail)-sailNum(b.sail))||String(a.sail).localeCompare(String(b.sail))||String(a.name).localeCompare(String(b.name));
 function listaInscritos(st,clsId){
-  if(cruDe(clsId)) return CRU.lista(st.id);
+  if(cruDe(clsId)) return CRU.lista(st.id,V.cat);
   const nx=nextStage(); if(!st.prova&&(!nx||nx.id!==st.id)){ const L0=etapas(), i=L0.indexOf(st), p=L0[i-1];
     return `<div class="empty">${p&&!stageStarted(p)?'A lista de inscritos desta etapa abre quando terminar a etapa anterior.':'A lista de inscritos abre quando a etapa anterior estiver confirmada.'}</div>`; }
   const yr=stageYear(st); let L=stageList(st.id,clsId).slice().sort(bySailClub);

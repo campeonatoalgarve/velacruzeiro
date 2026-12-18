@@ -105,12 +105,18 @@ window.CRUZEIROS = function (A) {
   const emPreparacao = '<div class="empty">A inscrição de barcos está em preparação.</div>';
   const rat = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return x > 0 ? String(x).replace('.', ',') : '—'; };
   /* Barcos inscritos numa etapa (S.present) ou, sem etapa, todos os da base. */
-  function lista(stId) {
-    let L = barcos();
+  /* Antes de haver resultados: barcos inscritos que cumprem o critério do grupo (o mínimo de 4 só decide se o grupo se forma). */
+  const criterio = (e, g, ano) => !g ? true : g === 'cert' ? !e.open : g === 'open' ? !!e.open : g === 'sb' ? !!e.sb : g === 'cla' ? classico(e, ano) : g === 'cdlb' ? (cdlDe(e) != null && cdlDe(e) < 9) : g === 'cdla' ? (cdlDe(e) != null && cdlDe(e) >= 9) : true;
+  function lista(stId, g) {
+    g = grupo(g); let L = barcos(), nota = '';
+    const ano = stId ? A.stageYear(A.stage(stId)) : null;
     if (stId) { const p = S.present[stId] || {}; L = L.filter(e => p[e.id]); }
+    const total = L.length; L = L.filter(e => criterio(e, g, ano));
+    if (g && total && !L.length) return '<div class="empty">Ainda não há barcos inscritos em «' + NOMES[g] + '».</div>';
+    if (SUB.includes(g) && L.length < MIN) nota = `<p class="note">Neste momento há ${L.length} barco(s) inscrito(s) em «${esc(NOMES[g])}». O grupo só se forma com ${MIN} ou mais barcos na prova; senão os barcos ficam só na Geral ORC${g === 'sb' || g === 'cla' ? ' e no grupo do seu CDL, se este se formar' : ''}.</p>`;
     L = L.slice().sort((a, b) => String(a.club).localeCompare(String(b.club)) || String(a.name).localeCompare(String(b.name), 'pt'));
     if (!L.length) return '<div class="empty">Ainda não há barcos inscritos' + (stId ? ' nesta etapa' : '') + '.</div>';
-    return `<div class="scroll"><table><thead><tr><th class="n">#</th><th class="stick">Embarcação</th><th>Vela</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Classe</th><th class="n">CDL</th><th class="n">ToT</th><th class="n">ToD</th></tr></thead><tbody>${L.map((e, i) => `<tr><td class="n">${i + 1}</td><td class="stick big">${esc(e.name)}</td><td>${esc(e.sail)}</td><td>${esc(e.marca || '')}</td><td>${esc(e.modelo || '')}</td><td>${esc(e.skipper || '')}</td><td>${esc(e.club)}</td><td>${e.open ? 'ORC Open' : 'ORC'}</td><td class="n">${rat(e.cdl)}</td><td class="n">${rat(e.tot)}</td><td class="n">${rat(e.tod)}</td></tr>`).join('')}</tbody></table></div>`;
+    return nota + `<div class="scroll"><table><thead><tr><th class="n">#</th><th class="stick">Embarcação</th><th>Vela</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Classe</th><th class="n">CDL</th><th class="n">ToT</th><th class="n">ToD</th></tr></thead><tbody>${L.map((e, i) => `<tr><td class="n">${i + 1}</td><td class="stick big">${esc(e.name)}</td><td>${esc(e.sail)}</td><td>${esc(e.marca || '')}</td><td>${esc(e.modelo || '')}</td><td>${esc(e.skipper || '')}</td><td>${esc(e.club)}</td><td>${e.open ? 'ORC Open' : 'ORC'}</td><td class="n">${rat(e.cdl)}</td><td class="n">${rat(e.tot)}</td><td class="n">${rat(e.tod)}</td></tr>`).join('')}</tbody></table></div>`;
   }
 
   return { CLS, grupo, nome: g => NOMES[grupo(g)], chips, etapa, ranking, tabela, semGrupo, lista, emPreparacao, distribui };
