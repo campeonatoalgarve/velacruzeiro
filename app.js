@@ -1998,7 +1998,7 @@ function viewAtletaPendente(){ const e=CAP.atlEstado&&CAP.atlEstado!=='ok'?CAP.a
    O barco (dados públicos) vai para a base de barcos; o dono e a tripulação (datas de nascimento, contactos, camisolas) ficam só no servidor, em ficheiro privado.
    O dono altera dados e tripulação, nunca o rating: se houver certificado ORC do barco, o rating aparece logo; senão fica «pendente» (ORC Open). */
 const BC={busy:false,list:null,etapas:[],err:'',edit:null,f:null};
-const BC_ERROS={denied:'Sem permissão.',nome:'Escreva o nome do barco.',emuso:'Este barco está inscrito numa etapa que já tem regatas: fale com a organização.',fechada:'Esta etapa já tem regatas: a inscrição é feita pela organização.',etapa:'Etapa inválida.',busy:'O servidor está ocupado. Tente outra vez.',erro:'Pedido inválido.'};
+const BC_ERROS={existe:'Já existe um barco com este nome ou com este número de vela na lista. Se é o seu, fale com a ARVS para o associar à sua conta; não crie outro.',denied:'Sem permissão.',nome:'Escreva o nome do barco.',emuso:'Este barco está inscrito numa etapa que já tem regatas: fale com a organização.',fechada:'Esta etapa já tem regatas: a inscrição é feita pela organização.',etapa:'Etapa inválida.',busy:'O servidor está ocupado. Tente outra vez.',erro:'Pedido inválido.'};
 const BC_CAM=['','XS','S','M','L','XL','XXL','XXXL'];
 async function bcCarregar(){ if(BC.busy||!CAP.code) return; BC.busy=true; BC.err='';
   try{ const r=JSON.parse(await gasCall('barcosMeus',CAP.code)); if(r.ok){ BC.list=r.barcos; BC.etapas=r.etapas; BC.clubes=r.clubes; } else { BC.list=[]; BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); } }
