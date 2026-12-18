@@ -2004,7 +2004,8 @@ async function bcCarregar(){ if(BC.busy||!CAP.code) return; BC.busy=true; BC.err
   try{ const r=JSON.parse(await gasCall('barcosMeus',CAP.code)); if(r.ok){ BC.list=r.barcos; BC.etapas=r.etapas; BC.clubes=r.clubes; } else { BC.list=[]; BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); } }
   catch(e){ BC.list=[]; BC.err=e instanceof SyntaxError?'O servidor ainda não tem esta função: é preciso atualizá-lo (Código.gs) e implementar de novo.':'Não foi possível falar com o servidor.'; }
   BC.busy=false; render(); }
-function bcNovoF(b){ return b?{id:b.e.id,name:b.e.name||'',sail:b.e.sail||'',marca:b.e.marca||'',modelo:b.e.modelo||'',skipper:b.e.skipper||'',club:b.e.club||'',anoC:b.e.anoC||'',cdl:String(b.e.cdl||'').replace('.',','),crew:(b.crew||[]).map(c=>Object.assign({},c))}:{name:'',sail:'',marca:'',modelo:'',skipper:'',club:'',anoC:'',cdl:'',crew:[]}; }
+function bcNovoF(b){ return b?{id:b.e.id,name:b.e.name||'',sail:b.e.sail||'',marca:b.e.marca||'',modelo:b.e.modelo||'',skipper:b.e.skipper||'',club:b.e.club||'',anoC:b.e.anoC||'',cdl:String(b.e.cdl||'').replace('.',','),crew:(b.crew||[]).map(c=>Object.assign({},c))}:{name:'',sail:'',marca:'',modelo:'',skipper:CAP.me||'',club:bcMeuClube(),anoC:'',cdl:'',crew:[]}; }
+function bcMeuClube(){ try{ const c=(V.club&&V.club!=='ARVS')?V.club:((minhasEnts()[0]||{e:{}}).e.club||''); return (S.clubs||[]).some(x=>x.code===c)?c:''; }catch(e){ return ''; } }
 function bcLer(){ const F=BC.f; if(!F) return;
   document.querySelectorAll('[data-bc]').forEach(i=>{ F[i.dataset.bc]=i.value; });
   document.querySelectorAll('[data-bcc]').forEach(i=>{ const [k,f]=i.dataset.bcc.split('|'); if(F.crew[+k]) F.crew[+k][f]=i.value; }); }
