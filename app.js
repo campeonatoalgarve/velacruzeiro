@@ -150,6 +150,15 @@ function racesOf(clsId, stageId){
 }
 function raceLabel(r){ if(r.prova) return stage(r.stage)?.code||stage(r.stage)?.name||''; if(!pontua(stage(r.stage))) return (stage(r.stage)?.code||'')+String(r.n).padStart(2,'0'); const all=racesOf(r.cls).filter(x=>pontua(stage(x.stage))); const i=all.indexOf(r); return (stage(r.stage)?.code||'')+String(i+1).padStart(2,'0'); }
 function entriesWithResult(rs){ const s=new Set(); rs.forEach(r=>r.results.forEach(x=>{ if(x.e&&x.code!=='DNC') s.add(x.e); })); return s; }
+/* Cruzeiros: tempos reais e corrigidos de cada regata calculada por ToD/ToT (só aparece quando a regata tem tempos). */
+function temposRegatas(clsId,T){
+  if(MOD!=='cru'||!T) return '';
+  const rs=(T.races||[]).filter(r=>r.tm&&r.tm.m&&(r.results||[]).some(x=>x.tc!=null)); if(!rs.length) return '';
+  return rs.map(r=>{ const L=r.results.filter(x=>x.tc!=null), t1=L[0], tod=r.tm.m==='tod'; let pos=0;
+    return `<details class="card" style="margin-top:12px"><summary><b>R${r.n}</b> · tempos corrigidos · ${tod?'tempo sobre distância (ToD)'+(r.tm.d?', '+esc(r.tm.d)+' milhas':''):'tempo sobre tempo (ToT)'} · largada às ${esc(r.tm.l||'')}</summary>
+     <div class="scroll"><table><thead><tr><th class="n">Pos.</th><th>Vela</th><th>Barco</th><th>Chegada</th><th class="n">Tempo real</th><th class="n">${tod?'ToD':'ToT'}</th><th class="n">Pen. (s)</th><th class="n">T. corrigido</th><th class="n">Dif. 1.º</th></tr></thead><tbody>
+     ${L.map((x,i)=>{ if(!x.tie) pos=i+1; const e=entryById(clsId,x.e), rt=x.rt?(tod?x.rt.tod:x.rt.tot):'';
+       return `<tr><td class="n pos">${pos}</td><td>${esc(e.sail||x.sail||'')}</td><td>${esc(e.name||'')}</td><td>${esc(x.ch||'')}</td><td class="n">${hmsTxt(x.tr)}</td><td class="n">${rt===''?'':esc(String(rt).replace('.',','))}</td><td class="n">${x.pn?esc(String(x.pn)):''}</td><td class="n">${hmsTxt(x.tc)}</td><td class="n">${i?hmsTxt(x.tc-t1.tc):''}</td></tr>`; }).join('')}</tbody></table></div></details>`; }).join(''); }
 function etapaTable(clsId, stageId, grupo){
   if(cruDe(clsId)) return CRU.etapa(stageId,grupo);
   const rs=racesOf(clsId,stageId); if(!rs.length) return null;
@@ -1715,7 +1724,7 @@ function viewEtapas(){
      return `<div class="tabs etabs" role="tablist" aria-label="Secções da etapa">${[['class','Classificações'],['quadro','Quadro Oficial de Avisos'+(nv&&V.etab!=='quadro'?` · ${nv} novo${nv>1?'s':''}`:'')],['pedidos','Pedidos']].map(([k,n])=>`<button class="tab" role="tab" data-etab="${k}" aria-pressed="${V.etab===k}">${n}</button>`).join('')}</div>`; })()}
    ${V.etab==='quadro'?`${(()=>{ setTimeout(()=>lidoMarca(st.id),0); return ''; })()}<div class="card noticecard"><h2>Quadro Oficial de Avisos · ${esc(st.name)}</h2>${cardDocsEtapa(st)}<h3 style="margin-top:4px">Avisos</h3>${noticeList(sortedNotices(n=>n.stage===st.id||!n.stage),false)}</div>${cardJuriPublico(st,'quadro')}`
     :V.etab==='pedidos'?cardPedidosEtapa(st)
-    :`${clsTabs(V.cls,'data-cls',CL)}${catChips(V.cls)}${T&&podeWa(st.id)?`<p>${waLink(st.id,['Classificações ('+stageStatusTxt(st).toLowerCase()+') disponíveis.'],'resultados','Enviar classificações para o WhatsApp')}</p>`:''}${T?`<div class="notebar"><p class="note">${T.races.length} regatas · ${T.rows.length} ${uns} · ${T.discards} descarte(s).</p>${pdfBtn({logo:lg||'',title:`${nomeEtapa(st)} · ${c.name}${catN?' · '+catN:''}`,sub:`${orgTxt(st)||'Clube a definir'} · ${st.dates||'datas a definir'} · Classificação ${stageStatusTxt(st).toLowerCase()} · ${T.races.length} regatas · ${T.rows.length} ${uns} · ${T.discards} descarte(s)`,file:`${pontua(st)?'Etapa '+nEtapa(st)+' ':''}${st.name} ${c.name} ${catN}`,key:`et:${st.id}:${c.id}:${V.cat}`})}${blwBtn({cls:V.cls,stage:st.id})}</div>${resultTable(V.cls,T,r=>'R'+r.n)}`:!stageStarted(st)?listaInscritos(st,V.cls):`<div class="empty">${esc((cru&&cru.semGrupo(st.id,V.cat))||st.note||'Sem resultados desta classe nesta etapa.')}</div>`}`}</div></section>`;
+    :`${clsTabs(V.cls,'data-cls',CL)}${catChips(V.cls)}${T&&podeWa(st.id)?`<p>${waLink(st.id,['Classificações ('+stageStatusTxt(st).toLowerCase()+') disponíveis.'],'resultados','Enviar classificações para o WhatsApp')}</p>`:''}${T?`<div class="notebar"><p class="note">${T.races.length} regatas · ${T.rows.length} ${uns} · ${T.discards} descarte(s).</p>${pdfBtn({logo:lg||'',title:`${nomeEtapa(st)} · ${c.name}${catN?' · '+catN:''}`,sub:`${orgTxt(st)||'Clube a definir'} · ${st.dates||'datas a definir'} · Classificação ${stageStatusTxt(st).toLowerCase()} · ${T.races.length} regatas · ${T.rows.length} ${uns} · ${T.discards} descarte(s)`,file:`${pontua(st)?'Etapa '+nEtapa(st)+' ':''}${st.name} ${c.name} ${catN}`,key:`et:${st.id}:${c.id}:${V.cat}`})}${blwBtn({cls:V.cls,stage:st.id})}</div>${resultTable(V.cls,T,r=>'R'+r.n)}${temposRegatas(V.cls,T)}`:!stageStarted(st)?listaInscritos(st,V.cls):`<div class="empty">${esc((cru&&cru.semGrupo(st.id,V.cat))||st.note||'Sem resultados desta classe nesta etapa.')}</div>`}`}</div></section>`;
 }
 /* Separadores da etapa: abre no «Quadro Oficial de Avisos» quando há novidades de hoje (dia de prova), senão nas classificações. */
 function novosQuadro(st){ const lim=lidoRef(st.id), rec=x=>{ const t=new Date(x||0).getTime(); return t>lim; };
@@ -2950,7 +2959,12 @@ const RK_CLUBES = MOD==='cru';
 const rkLista = () => S.rankings||[];
 const rkGere = r => isAdmin() || (V.role==='club' && (r.gestores||[]).includes(V.club));
 const rkEtapas = r => S.stages.filter(st=>st.rks&&st.rks[r.id]==='ok');
-const rkDescartes = r => Array.from({length:100},(_,i)=>(r.de1&&i+1>=r.de1?1:0)+(r.de2&&i+1>=r.de2?1:0));
+/* Lista de descartes ao estilo Sailwave: «0,0,0,1» = com 4 ou mais regatas, 1 descarte. Devolve [] se vazia, null se inválida. */
+const rkListaPar = txt => { const s=String(txt==null?'':txt).trim(); if(!s) return []; const p=s.split(/[\s,;]+/).filter(Boolean);
+  if(p.length>100||p.some(x=>!/^\d{1,2}$/.test(x))) return null; const a=p.map(Number);
+  for(let i=0;i<a.length;i++) if(a[i]>i||(i&&a[i]<a[i-1])) return null; return a; };
+const rkListaTxt = r => Array.isArray(r.lista)&&r.lista.length?r.lista.join(','):(r.de1?Array.from({length:Math.max(r.de1,r.de2||0)},(_,i)=>(i+1>=r.de1?1:0)+(r.de2&&i+1>=r.de2?1:0)).join(','):'');
+const rkDescartes = r => Array.isArray(r.lista)&&r.lista.length?r.lista:Array.from({length:100},(_,i)=>(r.de1&&i+1>=r.de1?1:0)+(r.de2&&i+1>=r.de2?1:0));
 const rkChave = e => MOD==='cru' ? 'id:'+e.id : (ldN(e.ld) || 'n:'+norm(e.name)); /* cruzeiros: o barco */
 /* Classificação de um ranking numa classe (junta as classes com o mesmo nome; o atleta é reconhecido pela L.D. ou, sem ela, pelo nome) */
 function rkTabela(r, nome){
@@ -2982,7 +2996,7 @@ function rkTabelaHtml(r){
    ${T.rows.map(x=>`<tr><td class="n pos">${x.rank}</td><td class="stick big">${esc(x.e.name)}</td><td>${esc(x.e.sail)}</td><td>${esc(x.e.club)}</td>${x.pts.map((p,i)=>`<td class="r ${x.disc[i]?'d':''}">${x.disc[i]?'('+fmt(p)+')':fmt(p)}${x.codes[i]?`<span class="c">${esc(x.codes[i])}</span>`:''}</td>`).join('')}<td class="n">${fmt(x.total)}</td><td class="n big">${fmt(x.nett)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 const rkPeriodo = r => r.desde||r.ate ? `${r.desde?'de '+r.desde.split('-').reverse().join('/'):''} ${r.ate?'até '+r.ate.split('-').reverse().join('/'):''}`.trim() : 'período por definir';
-const rkRegrasTxt = r => `Apêndice A · conta por ${r.contagem==='prova'?'prova':'regata'} · ${r.de1?`1 descarte a partir de ${r.de1}${r.de2?`, 2 a partir de ${r.de2}`:''}`:'sem descartes'}`;
+const rkRegrasTxt = r => `Apêndice A · conta por ${r.contagem==='prova'?'prova':'regata'} · ${Array.isArray(r.lista)&&r.lista.length?`descartes ${r.lista.join(',')} (por nº de ${r.contagem==='prova'?'provas':'regatas'})`:r.de1?`1 descarte a partir de ${r.de1}${r.de2?`, 2 a partir de ${r.de2}`:''}`:'sem descartes'}`;
 const rkForm = r => { const g=(r&&r.gestores)||[], p=r?r.id:'novo';
   return `<div class="grid2"><label class="f">Nome<input id="rkn_${p}" value="${esc(r?r.nome:'')}" placeholder="ex.: Troféu da Baía"></label>
    <label class="f">De<input type="date" id="rkd_${p}" value="${esc(r?r.desde:'')}"></label><label class="f">Até<input type="date" id="rka_${p}" value="${esc(r?r.ate:'')}"></label></div>
@@ -2998,8 +3012,7 @@ function rkCard(r){
    <h3>Classificação</h3>${rkTabelaHtml(r)}
    ${gere?`<h3 style="margin-top:14px">Regras (clube gestor)</h3><div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
      <label class="f">Conta por<select id="rkc_${r.id}"><option value="regata" ${r.contagem!=='prova'?'selected':''}>Regata</option><option value="prova" ${r.contagem==='prova'?'selected':''}>Prova</option></select></label>
-     <label class="f">1.º descarte a partir de<input type="number" min="0" max="100" id="rk1_${r.id}" value="${r.de1||''}" style="width:6em"></label>
-     <label class="f">2.º descarte a partir de<input type="number" min="0" max="100" id="rk2_${r.id}" value="${r.de2||''}" style="width:6em"></label>
+     <label class="f">Descartes (lista por nº de ${r.contagem==='prova'?'provas':'regatas'})<input id="rk1_${r.id}" value="${esc(rkListaTxt(r))}" placeholder="0,0,0,1" style="width:14em" title="Um número por regata ou prova: 0,0,0,1 = 1 descarte com 4 ou mais. O último valor repete-se. Vazio = sem descartes."></label>
      <button data-act="rkregras" data-id="${esc(r.id)}">Gravar regras</button></div>`:''}
    ${isAdmin()?`<details style="margin-top:14px"><summary>Alterar nome, período ou gestores (ARVS)</summary>${rkForm(r)}<div class="row" style="margin-top:10px"><button data-act="rkeditar" data-id="${esc(r.id)}">Gravar</button><button class="ghost" data-act="rkapagar" data-id="${esc(r.id)}">Apagar ranking</button></div></details>`:''}</div>`;
 }
@@ -3067,7 +3080,7 @@ async function ofNomear(stId,id,cargo){
   render();
 }
 const RK_ERR={conta:'Essa conta de oficial já não existe. Recarregue a página.',cargo:'Escolha o oficial e o cargo.',denied:'Não tem permissão para esta alteração (ou a sessão expirou).',busy:'O servidor está ocupado. Tente outra vez.',nome:'Escreva o nome.',repetido:'Já existe um com esse nome.',
-  descartes:'O 2.º descarte tem de começar depois do 1.º.',classes:'Acrescente pelo menos uma classe (botão «+ Acrescentar classe»).',regatas:'Já há regatas ou documentos: não é possível.',fn:'O servidor ainda não foi atualizado (falta «Implementar» a versão nova).'};
+  descartes:'Lista de descartes inválida: números separados por vírgulas, sem diminuir e sem passar o nº de regatas anterior (ex.: 0,0,0,1).',classes:'Acrescente pelo menos uma classe (botão «+ Acrescentar classe»).',regatas:'Já há regatas ou documentos: não é possível.',fn:'O servidor ainda não foi atualizado (falta «Implementar» a versão nova).'};
 async function rkEnviar(d,ok){
   /* Cruzeiros: o servidor marca o que se cria com mod:'cru'; as provas usam sempre a classe ORC (barcos e subgrupos do campeonato). */
   if(MOD==='cru'){ d=Object.assign({},d,{mod:'cru'}); if(d.op==='prova') d.classes=[{name:'ORC',epoca:true,base:CLS_ORC}]; }
@@ -3086,7 +3099,9 @@ async function rkAccao(a,t){
   if(a==='rkcriar'||a==='rkeditar'){ const p=a==='rkcriar'?'novo':id;
     await rkEnviar({op:a==='rkcriar'?'criar':'editar',id,nome:rkVal('rkn_'+p),desde:rkVal('rkd_'+p),ate:rkVal('rka_'+p),gestores:[...document.querySelectorAll('[data-rkg="'+p+'"]:checked')].map(x=>x.value)}); return; }
   if(a==='rkapagar'){ const r=rkLista().find(x=>x.id===id); if(!r) return; askConfirm(`Apagar o ranking «${r.nome}»? As etapas e os resultados ficam.`,()=>rkEnviar({op:'apagar',id},'Ranking apagado.')); return; }
-  if(a==='rkregras'){ await rkEnviar({op:'regras',id,contagem:rkVal('rkc_'+id),de1:rkVal('rk1_'+id),de2:rkVal('rk2_'+id)},'Regras gravadas.'); return; }
+  if(a==='rkregras'){ const L=rkListaPar(rkVal('rk1_'+id)); if(L===null){ V.msg=['err',RK_ERR.descartes]; render(); return; }
+    const d1=L.findIndex(x=>x>=1)+1, d2=L.findIndex(x=>x>=2)+1; /* de1/de2 seguem juntos para um servidor ainda sem a lista (só 2 descartes) */
+    await rkEnviar({op:'regras',id,contagem:rkVal('rkc_'+id),lista:L.join(','),de1:d1>0?d1:0,de2:d2>0?d2:0},'Regras gravadas.'); return; }
   if(a==='rkdec'){ await rkEnviar({op:'decidir',id,stage:t.dataset.st,sim:!!t.dataset.sim}); return; }
   if(a==='rkofreload'){ OFPV=null; render(); return; }
   if(a==='rkofadd'){ const u=rkVal('ofp_u_'+t.dataset.st), c=rkVal('ofp_c_'+t.dataset.st); if(!u||!c){ V.msg=['err',RK_ERR.cargo]; render(); return; } await ofNomear(t.dataset.st,u,c); return; }
