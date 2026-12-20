@@ -1851,7 +1851,7 @@ function viewClubes(){
   if(MOD==='cru'){ if(temAdrTab()) _pr.push(['adr','Anúncio de Regata']); } else if(temIRtab()) _pr.push(['ir','Instruções de Regata']); if(CAP.gas) _pr.push(['docsp','Documentos das etapas']); 
   const _dp=[]; if(CAP.gas&&S.stages.some(podeSinal)) _dp.push(['sinais','Sinais em terra']); _dp.push(['chegadas','Chegadas']); if(CAP.gas&&(isAdmin()||S.stages.some(orgDe))) _dp.push(['hlim','Hora limite protestos']);
   if(temAvctab()) _dp.push(['avc','Avisos aos concorrentes']); if(CAP.gas) _dp.push(['juri','Comissões e pedidos']);
-  const rowsClube=[...(CAP.gas?[['O meu clube',[...(MOD==='cru'?[]:[['treins',isAdmin()?'Treinadores':'Treinadores do meu clube']]),...(MOD==='cru'&&!CAP.cruAcesso?[['cgest','Gestores de cruzeiros']]:[]),...(MOD==='cru'?[['cpat','Patrocinadores']]:[]),['catletas','Atletas'],...(isAdmin()?[]:[['rankings',RK_CLUBES?'Rankings e provas':'Provas do clube']])]]]:[]),['Preparar a etapa',_pr],['Dia da prova',_dp]];
+  const rowsClube=[...(CAP.gas?[['O meu clube',[...(MOD==='cru'?[]:[['treins',isAdmin()?'Treinadores':'Treinadores do meu clube']]),...(MOD==='cru'&&!CAP.cruAcesso?[['cgest','Gestores de cruzeiros']]:[]),['cpat','Patrocinadores'],['catletas','Atletas'],...(isAdmin()?[]:[['rankings',RK_CLUBES?'Rankings e provas':'Provas do clube']])]]]:[]),['Preparar a etapa',_pr],['Dia da prova',_dp]];
   /* ARVS: grupos por competência, cada um com os mesmos separadores (linhas, nomes e ordem) da conta que faz essa função:
      Clubes = conta de clube; Comissão de Regatas e Comissão de Protestos = conta de oficial; Administração = só ARVS */
   let grupos=null, subtabs='', linhas=null, comSt=null, com='';
@@ -4196,6 +4196,7 @@ async function irPdf(st,E,op){
   await junta(modelo,[0,1,2,3]);
   await junta(meio,meio.getPageIndices());
   await junta(modelo,[4]);
+  await patPaginaIR(out,st,F,FB,rgb);
   const pags=out.getPages(), dir=(p,t,y,f,s)=>p.drawText(irWin(t),{x:553-f.widthOfTextAtSize(irWin(t),s),y,size:s,font:f,color:rgb(0,0,0)});
   const rod=await out.embedJpg(lib.rod);
   pags.forEach((p,i)=>{ p.drawImage(rod,{x:42.8,y:29,width:54*399/387,height:54});
@@ -4249,7 +4250,7 @@ async function irAviso(lib,st,E,d,op){
     const ip=doc.getImageProperties(img); let w=180, h=w*ip.height/ip.width; if(h>265-ctx2.y){ h=265-ctx2.y; w=h*ip.width/ip.height; }
     doc.addImage(img,'JPEG',105-w/2,ctx2.y,w,h); }
   (op.livre?op.livre.imgs||[]:[]).forEach(u=>{ doc.addPage(); const ip=doc.getImageProperties(u); let w=180, h=w*ip.height/ip.width; if(h>262){ h=262; w=h*ip.width/ip.height; } doc.addImage(u,'JPEG',105-w/2,15,w,h); });
-  const PI=MOD==='cru'?await patPdfLogos(st):null, faixa=!!(PI&&PI.onde&&PI.onde.ir&&PI.logos.length);
+  const PI=await patPdfLogos(st), faixa=!!(PI&&PI.onde&&PI.onde.ir&&PI.logos.length);
   const n=doc.internal.getNumberOfPages();
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setTextColor(0); if(faixa) patFaixa(doc,PI.logos,274,10); if(n>1) B(`Página ${i} de ${n}`,196,287,8,'right','normal');
     if(op.previa){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:.22})); doc.setTextColor(204,26,26); doc.setFont('helvetica','bold'); doc.setFontSize(28); doc.text('PRÉ-VISUALIZAÇÃO – NÃO APROVADO',38,222,{angle:45}); doc.restoreGraphicsState(); } }
@@ -4389,7 +4390,7 @@ function secIR(filt){
       <div class="row"><button class="pri" data-act="iraprovar" ${E.busy?'disabled':''}>Aprovar e publicar</button></div>
       <label class="fld" style="margin-top:12px"><span>Motivo (obrigatório para devolver)</span><textarea data-irmotivo="1" rows="2">${esc(E.motivo||'')}</textarea></label><button class="warn" data-act="irdevolver" ${E.busy?'disabled':''}>Devolver ao clube</button>`:''}
     ${fechado&&!aprova?'<p class="note">Aguarda a aprovação da ARVS ou do Presidente da Comissão de Regatas da etapa.</p>':''}</div>`;
-  return tabs+estadoCard+(fechado?`<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">${pub?'Alteração submetida':'Parte 2 submetida'}</h3>${pub?'<p class="note">Ver as alterações abaixo.</p>':irSecoes(d,st).map(s=>`<p style="margin:8px 0 2px"><b>${irNomeSec(s.num)}</b></p>${s.blocos.map(irBlocoHtml).join('')}`).join('')+(imgMapa?`<p><b>Anexo A</b></p><img class="photo" src="${imgMapa}" alt="Mapa da área de regata">`:'')}</div>`:form)+altBox+acoes;
+  return tabs+estadoCard+(gereIR(st)?patCartao(st):'')+(fechado?`<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">${pub?'Alteração submetida':'Parte 2 submetida'}</h3>${pub?'<p class="note">Ver as alterações abaixo.</p>':irSecoes(d,st).map(s=>`<p style="margin:8px 0 2px"><b>${irNomeSec(s.num)}</b></p>${s.blocos.map(irBlocoHtml).join('')}`).join('')+(imgMapa?`<p><b>Anexo A</b></p><img class="photo" src="${imgMapa}" alt="Mapa da área de regata">`:'')}</div>`:form)+altBox+acoes;
 }
 function irClick(a,t){
   const st=stage(V.stage); if(!st) return; const E=irEstado(st.id);
@@ -4751,13 +4752,17 @@ document.addEventListener('input',ev=>{ if(ev.target.dataset&&(ev.target.dataset
 document.addEventListener('change',ev=>{ const t=ev.target; if(t.dataset&&t.dataset.adr&&adrValor(t)) render(); });
 window.addEventListener('beforeunload',ev=>{ if(Object.values(ADR.m).some(E=>E.dirty)){ ev.preventDefault(); ev.returnValue=''; } });
 
-/* ---------- Patrocinadores (só cruzeiros) ----------
-   Cada clube tem a sua biblioteca de logótipos (separador «Patrocinadores» em O meu clube). Em cada prova, quem a gere
-   escolhe quais entram e onde: rodapé de cada página do PDF, última página do PDF, página da prova no site, IR e avisos.
+/* ---------- Patrocinadores (vela ligeira e cruzeiros) ----------
+   Cada clube tem a sua biblioteca de logótipos (separador «Patrocinadores» em O meu clube), a mesma nas duas modalidades.
+   Em cada prova, quem a gere escolhe quais entram e onde. Cruzeiros (no editor do AdR): rodapé de cada página do AdR, última
+   página do AdR, página da prova no site, IR e avisos. Vela ligeira (no editor das IR): página da etapa no site; nas IR uma
+   página «Patrocinadores» no fim (o modelo das IR não tem espaço no rodapé) e rodapé dos aditamentos e avisos.
    Os logótipos guardam-se reduzidos (até 400 px) no servidor; patProva é pública. */
 const PAT={lib:{}, prova:{}, ed:{}, busy:'', clube:''};
-const PAT_ONDE=[['rodape','Rodapé de cada página do Anúncio de Regata'],['ultima','Última página do Anúncio de Regata'],['site','Página da prova no site'],['ir','Instruções de Regata e avisos aos concorrentes']];
-const temPatTab=()=>MOD==='cru'&&!!CAP.gas&&!!CAP.code&&(isAdmin()||V.role==='club');
+const PAT_ONDE=MOD==='cru'?[['rodape','Rodapé de cada página do Anúncio de Regata'],['ultima','Última página do Anúncio de Regata'],['site','Página da prova no site'],['ir','Instruções de Regata e avisos aos concorrentes']]
+  :[['site','Página da etapa no site'],['ir','Instruções de Regata (página no fim), aditamentos e avisos aos concorrentes (rodapé)']];
+const patClubeEd=st=>orgDe(st)?V.club:st.club; /* clube que está a editar (para a ARVS ou o PCR, o organizador) */
+const temPatTab=()=>!!CAP.gas&&!!CAP.code&&(isAdmin()||V.role==='club');
 const PAT_ERROS={denied:'Sem permissão, ou a sessão expirou.',nome:'Escreva o nome do patrocinador.',img:'A imagem não serve: use PNG ou JPG.',muitos:'O clube já tem 60 patrocinadores. Apague algum antes de juntar outro.',id:'Este patrocinador já não existe. Recarregue a página.',fn:'O servidor ainda não tem os patrocinadores (falta implementar a versão nova no Apps Script).'};
 async function patCall(fn,...a){ let r; try{ r=JSON.parse(await gasCall(fn,...a)); }catch(e){ r={ok:false,code:'erro',msg:String(e&&e.message||e)}; } return r; }
 const patErro=r=>PAT_ERROS[r.code]||'Não foi possível ('+(r.msg||r.code)+').';
@@ -4793,9 +4798,9 @@ function secPatrocinadores(){
 }
 /* Cartão de escolha dentro do editor do Anúncio de Regata */
 function patCartao(st){
-  const cl=adrClubeEd(st), B=PAT.lib[cl]; if(!B) patLib(cl);
+  const cl=patClubeEd(st), B=PAT.lib[cl]; if(!B) patLib(cl);
   let E=PAT.ed[st.id]; if(!E){ const P=PAT.prova[st.id]; if(!P) { patDaProva(st.id); return '<div class="card" style="margin-bottom:14px"><p class="mute">A carregar os patrocinadores…</p></div>'; } if(P.p) return '<div class="card" style="margin-bottom:14px"><p class="mute">A carregar os patrocinadores…</p></div>';
-    E=PAT.ed[st.id]={ids:P.ids.slice(),onde:Object.assign({rodape:true,ultima:false,site:true,ir:true},P.onde&&Object.keys(P.onde).length?P.onde:{}),dirty:false}; }
+    E=PAT.ed[st.id]={ids:P.ids.slice(),onde:Object.assign({rodape:MOD==='cru',ultima:false,site:true,ir:true},P.onde&&Object.keys(P.onde).length?P.onde:{}),dirty:false}; }
   const L=(B&&B.L)||[];
   return `<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">Patrocinadores desta prova</h3>
    ${!B||B.p?'<p class="mute">A carregar…</p>':L.length?`<p class="note">Escolha os patrocinadores do clube que entram nesta prova (${esc(st.name)}).</p><div style="display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 10px">${L.map(p=>`<label style="display:flex;flex-direction:column;align-items:center;gap:4px;width:130px;border:1px solid var(--line);border-radius:8px;padding:8px;cursor:pointer"><span style="height:50px;display:flex;align-items:center;background:#fff"><img src="${esc(p.img)}" alt="" style="max-width:110px;max-height:48px"></span><span style="font-size:13px;text-align:center"><input type="checkbox" data-patsel="${esc(p.id)}" ${E.ids.includes(p.id)?'checked':''} style="width:18px;height:18px;min-height:0;vertical-align:middle"> ${esc(p.nome)}</span></label>`).join('')}</div>`
@@ -4807,7 +4812,7 @@ function patCartao(st){
 async function patPdfLogos(st){
   const P=await patDaProva(st.id), E=PAT.ed[st.id];
   if(!E) return P;
-  const L=(PAT.lib[adrClubeEd(st)]||{}).L||[], todos=Object.fromEntries(L.concat(P.logos||[]).map(p=>[p.id,p]));
+  const L=(PAT.lib[patClubeEd(st)]||{}).L||[], todos=Object.fromEntries(L.concat(P.logos||[]).map(p=>[p.id,p]));
   return {onde:E.onde, logos:E.ids.map(id=>todos[id]).filter(Boolean)};
 }
 /* Faixa de logótipos centrada entre x0 e x1, com altura h (mm); devolve false se não houver logótipos */
@@ -4820,9 +4825,18 @@ function patFaixa(doc,logos,y,h,x0=15,x1=195){
   let x=x0+(larg-tot)/2; ims.forEach(o=>{ const w=o.r*hh; doc.addImage(o.p.img,/^data:image\/png/.test(o.p.img)?'PNG':'JPEG',x,y+(h-hh)/2,w,hh); x+=w+gap; });
   return true;
 }
+/* Página «Patrocinadores» no fim das IR (pdf-lib, em pontos) */
+async function patPaginaIR(out,st,F,FB,rgb){
+  const P=await patPdfLogos(st); if(!(P.onde&&P.onde.ir&&(P.logos||[]).length)) return;
+  const ims=[]; for(const p of P.logos.slice(0,18)){ try{ const b=Uint8Array.from(atob(p.img.split(',')[1]),c=>c.charCodeAt(0)); ims.push(/^data:image\/png/.test(p.img)?await out.embedPng(b):await out.embedJpg(b)); }catch(e){} }
+  if(!ims.length) return;
+  const pg=out.addPage([595.28,841.89]), t='PATROCINADORES'; pg.drawText(t,{x:297.6-FB.widthOfTextAtSize(t,14)/2,y:760,size:14,font:FB,color:rgb(0,0,0)});
+  const W=515, cols=3, cw=W/cols, ch=95; ims.forEach((im,i)=>{ const c=i%cols, r=Math.floor(i/cols), k=Math.min((cw-24)/im.width,(ch-20)/im.height), w=im.width*k, h=im.height*k;
+    pg.drawImage(im,{x:40+c*cw+(cw-w)/2,y:720-(r+1)*ch+(ch-h)/2,width:w,height:h}); });
+}
 /* Faixa no site (página da prova) */
 function patSiteHtml(st){
-  if(MOD!=='cru') return ''; const P=PAT.prova[st.id]; if(!P){ patDaProva(st.id); return ''; } if(P.p||!P.onde||!P.onde.site||!(P.logos||[]).length) return '';
+  const P=PAT.prova[st.id]; if(!P){ patDaProva(st.id); return ''; } if(P.p||!P.onde||!P.onde.site||!(P.logos||[]).length) return '';
   return `<div class="card" style="margin:0 0 14px;padding:10px 14px"><p class="note" style="margin:0 0 6px">Patrocinadores</p><div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center">${P.logos.map(p=>`<img src="${esc(p.img)}" alt="${esc(p.nome)}" title="${esc(p.nome)}" style="max-height:56px;max-width:160px">`).join('')}</div></div>`;
 }
 async function patClick(a,t){
