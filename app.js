@@ -1851,7 +1851,7 @@ function viewClubes(){
   if(MOD==='cru'){ if(temAdrTab()) _pr.push(['adr','Anúncio de Regata']); } else if(temIRtab()) _pr.push(['ir','Instruções de Regata']); if(CAP.gas) _pr.push(['docsp','Documentos das etapas']); 
   const _dp=[]; if(CAP.gas&&S.stages.some(podeSinal)) _dp.push(['sinais','Sinais em terra']); _dp.push(['chegadas','Chegadas']); if(CAP.gas&&(isAdmin()||S.stages.some(orgDe))) _dp.push(['hlim','Hora limite protestos']);
   if(temAvctab()) _dp.push(['avc','Avisos aos concorrentes']); if(CAP.gas) _dp.push(['juri','Comissões e pedidos']);
-  const rowsClube=[...(CAP.gas?[['O meu clube',[...(MOD==='cru'?[]:[['treins',isAdmin()?'Treinadores':'Treinadores do meu clube']]),...(MOD==='cru'&&!CAP.cruAcesso?[['cgest','Gestores de cruzeiros']]:[]),['cpat','Patrocinadores'],['catletas','Atletas'],...(isAdmin()?[]:[['rankings',RK_CLUBES?'Rankings e provas':'Provas do clube']])]]]:[]),['Preparar a etapa',_pr],['Dia da prova',_dp]];
+  const rowsClube=[...(CAP.gas?[['O meu clube',[...(MOD==='cru'?[]:[['treins',isAdmin()?'Treinadores':'Treinadores do meu clube']]),...(MOD==='cru'&&!CAP.cruAcesso?[['cgest','Gestores de cruzeiros']]:[]),['cpat','Patrocinadores'],['catletas',MOD==='cru'?'Embarcações':'Atletas'],...(isAdmin()?[]:[['rankings',RK_CLUBES?'Rankings e provas':'Provas do clube']])]]]:[]),['Preparar a etapa',_pr],['Dia da prova',_dp]];
   /* ARVS: grupos por competência, cada um com os mesmos separadores (linhas, nomes e ordem) da conta que faz essa função:
      Clubes = conta de clube; Comissão de Regatas e Comissão de Protestos = conta de oficial; Administração = só ARVS */
   let grupos=null, subtabs='', linhas=null, comSt=null, com='';
@@ -1873,7 +1873,7 @@ function viewClubes(){
   }
   if(V.sec==='presencas') V.sec='inscritos'; if(V.sec==='slist') V.sec='conf'; /* «Presenças» retirada; «Inscritos na etapa» passou a «Confirmação de inscrições» */
   let body='';
-  if(com) body=comSt?corpoCom(comSt,V.sec.slice(3),com):'<div class="empty">Ainda não há etapas.</div>'; else if(V.sec==='treins'&&CAP.gas) body=secTreins(); else if(V.sec==='catletas'&&CAP.gas) body=secAtletasClube(); else if(V.sec==='cgest'&&CAP.gas&&MOD==='cru'&&!CAP.cruAcesso) body=secGestores(); else if(V.sec==='cpat'&&temPatTab()) body=secPatrocinadores(); else if(V.sec==='hlim'&&CAP.gas) body=secHoraLimite(isAdmin()?()=>true:orgDe,false); else if(V.sec==='adm_avisos') body=secNotices(); else if(V.sec==='adm_cal') body=secAdmin('cal'); else if(V.sec==='adm_cls'&&isAdmin()) body=secClasses(); else if(V.sec==='adm_docs') body=secAdmin('docs'); else if(V.sec==='adm_rk'&&isAdmin()) body=secRankings(); else if(V.sec==='rankings'&&V.role==='club') body=secRankings(); else if(V.sec==='adm_epoca'&&isAdmin()) body=secEpoca(); else if(V.sec==='anteriores') body=secAnteriores();
+  if(com) body=comSt?corpoCom(comSt,V.sec.slice(3),com):'<div class="empty">Ainda não há etapas.</div>'; else if(V.sec==='treins'&&CAP.gas) body=secTreins(); else if(V.sec==='catletas'&&CAP.gas) body=MOD==='cru'?secBarcosClube():secAtletasClube(); else if(V.sec==='cgest'&&CAP.gas&&MOD==='cru'&&!CAP.cruAcesso) body=secGestores(); else if(V.sec==='cpat'&&temPatTab()) body=secPatrocinadores(); else if(V.sec==='hlim'&&CAP.gas) body=secHoraLimite(isAdmin()?()=>true:orgDe,false); else if(V.sec==='adm_avisos') body=secNotices(); else if(V.sec==='adm_cal') body=secAdmin('cal'); else if(V.sec==='adm_cls'&&isAdmin()) body=secClasses(); else if(V.sec==='adm_docs') body=secAdmin('docs'); else if(V.sec==='adm_rk'&&isAdmin()) body=secRankings(); else if(V.sec==='rankings'&&V.role==='club') body=secRankings(); else if(V.sec==='adm_epoca'&&isAdmin()) body=secEpoca(); else if(V.sec==='anteriores') body=secAnteriores();
   else if(V.sec==='avc'&&temAvctab()) body=secAvc(); else if(V.sec==='adr'&&temAdrTab()) body=secAdR(); else if(V.sec==='ir'&&MOD!=='cru'&&temIRtab()) body=secIR(); else if(V.sec==='sinais') body=secSinais(); else if(V.sec==='chegadas') body=secChegadas(); else if(V.sec==='presencas') body=secPresencas(); else if(V.sec==='inscritos') body=secInscritos(); else if(V.sec==='conf') body=secConfirma(); else if(V.sec==='online') body=secOnline(); else if(V.sec==='docsp') body=secDocsDaEtapa(canDocs); else if(V.sec==='juri') body=cardNomeacoes(true)+secJuriGest(()=>true,false,undefined,true); else if(V.sec==='users'&&isAdmin()) body=secOficPend()+secUsers(); else body=secAdmin('acessos');
   return `<section class="band"><div class="wrap"><h1>A minha conta</h1><p class="note" style="margin-bottom:14px">${isAdmin()?'Administração ARVS':'Clube: '+esc(clubName(V.club))}${fotoOn()?'':' · leitura de fotografias indisponível nesta vista'}</p>
    ${V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}${com?'':draftBanner()}
@@ -2650,6 +2650,22 @@ function secAtletasClube(){
    <div class="tabs" role="group" aria-label="Filtro">${chips}</div>${aviso}
    ${L.length?`<div class="scroll"><table><thead><tr><th class="stick">Atleta</th><th>Época</th><th>Classe · vela</th><th>Conta</th><th>Telefone · e-mail</th><th>Responsável</th></tr></thead><tbody>${L.map(linha).join('')}</tbody></table></div>
    ${L.some(r=>r.ins.length)&&!gel?'<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="cavsave">Gravar velas</button></div>':''}`:'<div class="empty">Sem atletas.</div>'}</div>`;
+}
+/* Cruzeiros: embarcações inscritas pelo clube (não há atletas com L.D. nem contactos de atleta, como na vela ligeira) */
+function secBarcosClube(){
+  if(!CONF.c&&!CONF.err&&!CONF.busy) loadConf();
+  const clube=isAdmin()?(V.cacl||''):'', gel=velaGelada(), q=norm(V.caq||''), cid=CLS_ORC;
+  const L=(S.entries[cid]||[]).filter(e=>(isAdmin()||e.club===V.club)&&(!clube||e.club===clube)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt'));
+  const sel=isAdmin()?`<label class="f">Clube<select id="caClube"><option value="">todos</option>${S.clubs.map(k=>`<option value="${k.code}" ${k.code===clube?'selected':''}>${esc(k.code)}</option>`).join('')}</select></label>`:'';
+  const linha=e=>{ const nq=norm([e.name,e.sail,e.marca,e.modelo,e.skipper].join(' '));
+    return `<tr data-caq="${esc(nq)}"${q&&!nq.includes(q)?' hidden':''}><td class="stick"><b>${esc(e.name||'')}</b>${isAdmin()?`<div class="mute" style="font-size:.85em">${esc(e.club||'')}</div>`:''}</td>
+     <td>${gel?esc(e.sail||''):`<input class="sail" style="width:6.5em" data-cav="${cid}|${e.id}" value="${esc(e.sail||'')}" maxlength="20" aria-label="Vela de ${esc(e.name||'')}">`}</td>
+     <td>${esc([e.marca,e.modelo].filter(Boolean).join(' '))}</td><td>${esc(e.skipper||'')}</td>
+     <td>${e.open?'<span class="badge b-prov">ORC Open</span>':'<span class="badge">ORC</span>'}</td><td>${e.cdl!=null&&e.cdl!==''?esc(String(e.cdl).replace('.',',')):''}</td></tr>`; };
+  return `<div class="card"><h2>Embarcações${isAdmin()?'':' do clube'}</h2><p class="note">Os barcos inscritos ${isAdmin()?'pelos clubes':'pelo clube'} em ${esc(S.season)}. Aqui só se corrige o número de vela; os outros dados do barco alteram-se em «Inscritos» ou pelo dono, em «Os meus barcos».${gel?' <b>As velas estão congeladas: a etapa está a decorrer.</b>':''}</p>
+   <div class="row" style="align-items:flex-end;margin-bottom:8px"><label class="f">Procurar<input id="caq" type="search" value="${esc(V.caq||'')}" placeholder="barco, vela, modelo ou timoneiro" autocomplete="off"></label>${sel}</div>
+   ${L.length?`<div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Vela</th><th>Marca e modelo</th><th>Timoneiro</th><th>Classe</th><th>CDL</th></tr></thead><tbody>${L.map(linha).join('')}</tbody></table></div>
+   ${!gel?'<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="cavsave">Gravar velas</button></div>':''}`:'<div class="empty">Sem embarcações inscritas.</div>'}</div>`;
 }
 /* Passa para S.entries as velas alteradas (as etapas já feitas ficam com a vela antiga) */
 function caLerVelas(){ let n=0; document.querySelectorAll('[data-cav]').forEach(i=>{ const [cid,eid]=i.dataset.cav.split('|'), e=(S.entries[cid]||[]).find(x=>x.id===eid), v=i.value.trim();
