@@ -332,7 +332,7 @@ function viewRecuperar(){ const R=V.rec, msg=R.msg?`<div class="msg ${R.msg[0]}"
    Clube, treinador, oficial e ARVS: e-mail para recuperar a palavra-passe e mudar a palavra-passe. */
 const CU={d:null,busy:false};
 function viewMinhaConta(){
-  const corpo=isAthlete()?secAtlConta(minhasEnts()):secContaU()+cardInscreverStaff();
+  const corpo=isAthlete()?secAtlConta(minhasEnts()):secContaU()+cardJuntarLd()+cardInscreverStaff();
   const voltar=m=>`<div class="row" style="margin:${m}"><button type="button" class="pri" data-act="minhavoltar">← Voltar</button></div>`;
   return `<section class="band"><div class="wrap">${voltar('0 0 12px')}<h1>Dados da conta</h1><p class="note" style="margin-bottom:14px">${esc(CAP.me||'')}</p>
    ${isAthlete()&&V.msg?`<div class="msg ${V.msg[0]}">${esc(V.msg[1])}</div>`:''}${corpo}</div></section>`; }
@@ -348,6 +348,15 @@ function secContaU(){
    <h3 style="margin-top:14px">Mudar a palavra-passe <span class="mute" style="font-weight:400">(opcional)</span></h3>
    <label class="f" style="margin-top:4px;max-width:26em">Nova palavra-passe (mínimo 6)<input id="cuNova" type="password" autocomplete="new-password"></label>
    <div class="row" style="margin-top:12px"><button class="pri" data-act="contaugrav">Gravar</button></div><div id="cuMsg"></div></div>`; }
+/* Treinador, oficial ou gestor sem L.D.: junta a sua licença desportiva ao utilizador e passa também a atleta (uma pessoa = um utilizador).
+   A L.D. tem de estar numa inscrição; a data de nascimento tem de ser a da inscrição. */
+const JLD={msg:null,busy:false};
+function cardJuntarLd(){ if(JLD.feito) return '<div class="msg ok" style="max-width:560px;margin-top:14px">Licença juntada: já é também atleta, com o mesmo utilizador e a mesma palavra-passe.</div>'; if(isAthlete()||!CAP.gas||!CAP.code||String(CAP.ld||'').trim()||['club','admin','chegadas','public'].includes(V.role)) return '';
+  return `<div class="card" style="max-width:560px;margin-top:14px"><h2>Juntar a minha licença desportiva</h2><p class="note">Também é atleta? Indique a sua licença desportiva e a data de nascimento, iguais às da sua inscrição (feita pelo clube). Fica com o mesmo utilizador e a mesma palavra-passe e passa a ter também o separador de atleta.</p>
+   <div class="grid2"><label class="f">Licença desportiva *<input id="jldLd" inputmode="numeric" maxlength="12" autocomplete="off"></label><label class="f">Data de nascimento *<input id="jldNasc" type="date" max="${hojeISO()}"></label></div>
+   ${JLD.msg?`<div class="msg ${JLD.msg[0]}" style="margin-top:8px">${esc(JLD.msg[1])}</div>`:''}
+   <div class="row" style="margin-top:12px"><button class="pri" data-act="jldok" ${JLD.busy?'disabled':''}>${JLD.busy?'A verificar…':'Juntar a licença'}</button></div></div>`; }
+const JLD_ERR={ld:'Licença desportiva inválida.',nascinv:'Indique a data de nascimento.',semins:'Não encontrámos nenhuma inscrição com esta licença. Peça ao seu clube para o inscrever (ou fale com a ARVS).',nasc:'A data de nascimento não é a da inscrição com esta licença. Confirme os dados ou fale com o seu clube.',existe:'Esta licença já está noutro utilizador. Fale com a ARVS.',conta:'Já existe uma conta de atleta com esta licença. Fale com a ARVS para juntar as duas contas.',jatem:'Este utilizador já tem licença desportiva.',bloq:'Demasiadas tentativas. Tente daqui a uma hora.',clube:'As contas de clube não têm licença desportiva.',denied:'A sessão expirou. Entre outra vez.'};
 /* Atleta: cria a sua conta. A L.D. e a data de nascimento têm de ser iguais às da inscrição (uma conta por L.D.). */
 function viewCriarCru(){ const f=ATL.nova||{}, v=k=>esc(f[k]||'');
   const inp=(k,lab,extra='')=>`<label class="f" style="margin-top:8px">${lab}<input data-an="${k}" value="${v(k)}" ${extra}></label>`;
@@ -3528,7 +3537,7 @@ async function saveUsers(){
     if(t!=='arvs') o.nomeacoes=A.oficial?(u.nomeacoes||{}):{}; if(A.oficial&&t!=='arvs'&&t!=='juiz') o.oficial=true; if(t==='treinador') o.classes=tc; if(t==='treinador'||t==='juiz'||t==='gestor') o.gestor=A.gestor?(u.gestor||u.cru||''):''; if(t==='clube'&&(u.modal==='lig'||u.modal==='cru')) o.modal=u.modal; map[k]=o; }
   V.msg=['warn','A gravar utilizadores…']; render();
   try{ const r=JSON.parse(await gasCall('gravarUtilizadores',map,CAP.code||'',USERS_V,MOD));
-    V.msg=r.ok?['ok','Utilizadores gravados.']:['err',r.code==='mudou'?'A lista de utilizadores foi alterada entretanto (por exemplo, um treinador ou oficial validado). Nada foi gravado: carregue em «Recarregar» e repita as alterações.':r.code==='lockout'?'Tem de ficar pelo menos um utilizador ARVS (e o seu).':r.code==='ldrepetida'?`A L.D. ${r.ld} está repetida: cada pessoa tem um só utilizador.`:r.code==='ldconta'?`A L.D. ${r.ld} já tem conta de atleta: apague-a primeiro na aba Atletas.`:r.code==='emailnovo'?`Indique o e-mail de «${r.user}»: é obrigatório nas contas novas.`:r.code==='email'?`O e-mail de «${r.user}» não é válido.`:r.code==='emailclube'?`O e-mail da conta de clube «${r.user}» também está numa conta pessoal (atleta, treinador ou oficial). As contas de clube têm de ter um e-mail só delas.`:r.code==='gestorclube'?`Escolha o clube de «${r.user}» como gestor de cruzeiros.`:r.code==='gestormenor'?`«${r.user}» é menor de idade (pela data de nascimento da inscrição): não pode ser gestor de cruzeiros.`:'Não foi possível gravar ('+r.code+').'];
+    V.msg=r.ok?['ok','Utilizadores gravados.']:['err',r.code==='mudou'?'A lista de utilizadores foi alterada entretanto (por exemplo, um treinador ou oficial validado). Nada foi gravado: carregue em «Recarregar» e repita as alterações.':r.code==='lockout'?'Tem de ficar pelo menos um utilizador ARVS (e o seu).':r.code==='ldrepetida'?`A L.D. ${r.ld} está repetida: cada pessoa tem um só utilizador.`:r.code==='ldconta'?`A L.D. ${r.ld} já tem conta de atleta: apague-a primeiro na aba Atletas.`:r.code==='emailnovo'?`Indique o e-mail de «${r.user}»: é obrigatório nas contas novas.`:r.code==='email'?`O e-mail de «${r.user}» não é válido.`:r.code==='emailclube'?`O e-mail da conta de clube «${r.user}» também está numa conta pessoal (atleta, treinador ou oficial). As contas de clube têm de ter um e-mail só delas.`:r.code==='ldclube'?`«${r.user}» tem licença desportiva (é atleta): não pode passar a conta de clube, perdia a licença. Para gerir as provas de cruzeiro de um clube use «Gestor de cruzeiros».`:r.code==='gestorclube'?`Escolha o clube de «${r.user}» como gestor de cruzeiros.`:r.code==='gestormenor'?`«${r.user}» é menor de idade (pela data de nascimento da inscrição): não pode ser gestor de cruzeiros.`:'Não foi possível gravar ('+r.code+').'];
     if(r.ok){ USERS=null; } }
   catch(e){ V.msg=['err','Não foi possível gravar: '+String(e&&e.message||e)]; }
   render(); }
@@ -3614,6 +3623,11 @@ document.addEventListener('click', async ev=>{
     catch(e){ R.msg=['err','Não foi possível: '+String(e&&e.message||e)]; } render(); return; }
   if(a==='contau'){ V.msg=null; CU.d=null; if(isAthlete()) ATL.conta=null; if(V.route!=='clubes'){ V.minhaPend=true; location.hash='#clubes'; return; } V.minha=true; render(); window.scrollTo(0,0); return; }
   if(a==='minhavoltar'){ V.minha=false; V.msg=null; render(); window.scrollTo(0,0); return; }
+  if(a==='jldok'){ const ld=(($('#jldLd')||{}).value||'').trim(), nasc=(($('#jldNasc')||{}).value||'').trim(); if(!ld||!nasc){ JLD.msg=['err','Indique a licença e a data de nascimento.']; render(); return; }
+    JLD.busy=true; JLD.msg=null; render();
+    try{ const r=JSON.parse(await gasCall('contaJuntarLd',CAP.code||'',{ld,nasc})); if(r.ok){ CAP.ld=r.ld; { const x=sesLer()||{}; x.ld=r.ld; sesGrav(x); } try{ STF.f=null; NASC.m=null; }catch(e){} JLD.msg=null; JLD.feito=true; if(!DIRTY) await recarregarEstado(); } else JLD.msg=['err',JLD_ERR[r.code]||('Não foi possível ('+r.code+').')]; }
+    catch(e){ JLD.msg=['err','Não foi possível: '+String(e&&e.message||e)]; }
+    JLD.busy=false; render(); return; }
   if(a==='contaugrav'){ const em=(($('#cuEmail')||{}).value||'').trim(), tel=(($('#cuTel')||{}).value||'').trim(), nova=($('#cuNova')||{}).value||'', atual=($('#cuAtual')||{}).value||'', box=$('#cuMsg'), msg=(c,x)=>{ if(box) box.innerHTML=`<div class="msg ${c}" style="margin-top:8px">${esc(x)}</div>`; };
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ msg('err',TR_ERR.email); return; } if(tel&&!/^\+?[\d\s]{6,20}$/.test(tel)){ msg('err',TR_ERR.tel); return; } if(nova&&nova.length<6){ msg('err',TR_ERR.senha); return; } if(!atual){ msg('err','Escreva a sua palavra-passe atual.'); return; }
     msg('warn','A gravar…');
