@@ -2491,13 +2491,15 @@ async function propRatPedir(){
 }
 function propRatLerMarcas(){ const P=V.propRat; if(!P||!P.ok) return; document.querySelectorAll('[data-prop]').forEach(i=>{ P.ok[i.dataset.prop]=i.checked; }); }
 function propRatAplicar(){
-  const P=V.propRat; if(!P||!P.prop) return; propRatLerMarcas(); readEntryInputs(); lerPresCru(); let n=0, cdl=0;
+  const P=V.propRat; if(!P||!P.prop) return; propRatLerMarcas(); readEntryInputs(); lerPresCru(); let n=0, cdl=0, sb=0;
   P.prop.forEach(p=>{ if(!p.sel||!P.ok[p.id]) return; const e=(S.entries[CLS_ORC]||[]).find(x=>x.id===p.id); if(!e||e.src) return; const c=p.sel;
     e.tot=String(c.tot); e.tod=String(c.tod); e.src='orc';
     e.fonte={t:p.tipo,passo:p.passo||c.passo||'',pais:c.pais,ref:c.ref,data:c.data,nome:c.nome,classe:c.classe,ano:c.ano,est:c.est?1:0}; if(p.tipo==='equiv') e.fonte.eq=String(p.eqq||'').slice(0,60);
+    /* Sportboat pela divisão ORC do certificado (div «S»), próprio ou de onde vem o rating; o clube pode depois marcar/desmarcar */
+    if(c.div){ e.sb=String(c.div).toUpperCase()==='S'; e.fonte.div=String(c.div).toUpperCase(); if(e.sb) sb++; }
     if(p.tipo==='proprio'){ e.open=false; if(c.cdl&&String(e.cdl||'')!==String(c.cdl)){ e.cdl=String(c.cdl); cdl++; } if(!e.anoC&&c.constr>1800) e.anoC=Math.round(c.constr); }
     n++; });
-  V.propRat=null; V.msg=n?['warn',`${n} rating(s) aplicado(s)${cdl?` (CDL atualizado em ${cdl} barco(s) com certificado próprio)`:''}. Carregue em «Gravar inscritos» para guardar.`]:null; render();
+  V.propRat=null; V.msg=n?['warn',`${n} rating(s) aplicado(s)${cdl?` (CDL atualizado em ${cdl} barco(s) com certificado próprio)`:''}${sb?`; ${sb} marcado(s) como Sportboat pela divisão ORC do certificado`:''}. Carregue em «Gravar inscritos» para guardar.`]:null; render();
 }
 async function propRatEquiv(id){
   const P=V.propRat; if(!P||!P.prop) return; V.msg=null; propRatLerMarcas(); readEntryInputs(); lerPresCru();
@@ -2559,7 +2561,7 @@ function propRatPanel(){
     const lista=p.tipo!=='equiv'&&p.cand&&p.cand.length>1?`<details class="mute pw"><summary>${p.n>p.cand.length?`${p.cand.length} de ${p.n}`:p.cand.length} certificados encontrados (barco · modelo · ToT)</summary>${p.cand.map(x=>`<div>${esc(x.nome)} · <b>${esc(x.classe)}</b> · ${esc(x.pais)}${x.ano?' '+x.ano:''}${x.est?' est.':''} · ToT ${esc(String(x.tot).replace('.',','))}</div>`).join('')}</details>`:'';
     const anoT=x=>x&&x.ano?`${x.ano}${x.est?', estimado':''}`:'', nT=p.n>1?` — ${p.n} certificados, ToT de ${esc(String(p.min).replace('.',','))} a ${esc(String(p.max).replace('.',','))}; vale o mais penalizante`:'';
     const tipo=p.tipo==='proprio'?'Certificado próprio'+nT:p.tipo==='antigo'?`Mesmo barco, certificado de ${anoT(c)}${nT}`:p.tipo==='parecido'?`Modelo parecido «${esc(c.classe)}», ${dest[p.passo]||''}, ${anoT(c)}${nT}`:p.tipo==='equiv'?`Equivalente a «${esc(p.eqq)}», ${dest[p.passo]||''}${p.eq.length>1?` (do mais penalizante, ${p.eq.length} certificados)`:''}`:`Mesmo modelo, ${dest[p.passo]||''}, ${anoT(c)}${nT}`;
-    return `<tr><td><b>${esc(nome(p.id))}</b></td><td><div>${tipo}</div><div class="pc">${esc(c.nome)} <span class="mute">${esc(c.classe)} · ${esc(c.pais)} · ${esc(c.tipo)} · ${esc(c.data)}</span></div>${sel}${lista}${av}</td><td>${esc(c.cdl==null?'':String(c.cdl).replace('.',','))}</td><td>${esc(String(c.tod).replace('.',','))}</td><td>${esc(String(c.tot).replace('.',','))}</td><td><input type="checkbox" data-prop="${esc(p.id)}" ${P.ok[p.id]?'checked':''} aria-label="aplicar a ${esc(nome(p.id))}"></td>${eqc}</tr>`; }).join('');
+    return `<tr><td><b>${esc(nome(p.id))}</b></td><td><div>${tipo}</div><div class="pc">${esc(c.nome)} <span class="mute">${esc(c.classe)} · ${esc(c.pais)} · ${esc(c.tipo)} · ${esc(c.data)}${String(c.div||'').toUpperCase()==='S'?' · Sportboat':''}</span></div>${sel}${lista}${av}</td><td>${esc(c.cdl==null?'':String(c.cdl).replace('.',','))}</td><td>${esc(String(c.tod).replace('.',','))}</td><td>${esc(String(c.tot).replace('.',','))}</td><td><input type="checkbox" data-prop="${esc(p.id)}" ${P.ok[p.id]?'checked':''} aria-label="aplicar a ${esc(nome(p.id))}"></td>${eqc}</tr>`; }).join('');
   const fx=P.fontes.map(f=>`${esc(f.ficheiro)} (${f.n} certificados, ${esc(f.modif)})`).join('; ');
   return cab+`<p class="note">Ordem: 1.º certificado próprio do ano em curso; depois, ano a ano do mais recente ao mais antigo, o mesmo barco e o mesmo modelo (Portugal, Espanha, mundo). Entre barcos iguais vale o certificado mais penalizante (ToT mais alto), exceto se um deles for o próprio barco. Nos anos anteriores o ToD/ToT é estimado a partir do certificado desse ano. Só propõe: nada muda até aceitar e gravar. Vêm marcados os certificados próprios sem avisos; confirme os outros. Os certificados próprios passam o barco a «Certificado» e atualizam o CDL; o rating pelo modelo (ou por «Modelo equivalente», que pode escrever em qualquer linha) mantém o «ORC Open». Ficheiros: ${fx}.${P.manuais?` ${P.manuais} barco(s) já com rating atribuído não entram (para procurar outro, use «Limpar rating» nesse barco).`:''}</p>
    <div class="scroll"><table class="prtab"><thead><tr><th>Barco</th><th>Proposta e certificado</th><th>CDL</th><th>ToD</th><th>ToT</th><th>Aplicar</th><th>Modelo equivalente</th></tr></thead><tbody>${lin}</tbody></table></div>
