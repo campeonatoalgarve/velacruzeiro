@@ -2601,8 +2601,8 @@ function secInscritosCru(){
      <td>${v('sail','5em')}</td><td class="stick">${nv?v('name','12em'):`<b>${v('name')}</b>`}</td><td>${v('marca')}</td><td>${v('modelo')}</td><td>${v('skipper','11em')}</td>
      <td>${nv?`<select data-ent="${e.id}" data-f="club" aria-label="Clube do barco"><option value="" ${e.club?'':'selected'}>— sem clube —</option>${S.clubs.filter(k=>k.code!=='ARVS').map(k=>`<option value="${k.code}" ${k.code===e.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select>`:esc(e.club||'—')}</td>
      <td>${v('anoC','4.5em')}</td><td>${nv?v('cdl','4.5em'):esc(String(e.cdl==null?'':e.cdl).replace('.',','))}</td>
-     <td>${nv?`<input type="checkbox" data-ent="${e.id}" data-f="sb" ${e.sb?'checked':''} aria-label="Sportboat">`:e.sb?'sim':''}</td>
-     <td><input type="checkbox" data-ent="${e.id}" data-f="cert" ${e.open?'':'checked'} ${er?'':'disabled'} aria-label="com certificado"></td>
+     <td><input type="checkbox" data-ent="${e.id}" data-f="sb" ${e.sb?'checked':''} ${nv||podeRat(e)?'':'disabled'} aria-label="Sportboat" title="${nv||podeRat(e)?'Marcar ou desmarcar Sportboat':'Só o organizador desta etapa ou a ARVS'}"></td>
+     <td><input type="checkbox" data-ent="${e.id}" data-f="cert" ${e.open?'':'checked'} ${isAdmin()?'':'disabled'} aria-label="com certificado" title="${isAdmin()?'Com certificado ORC válido':'Vem dos ficheiros ORC; só a ARVS altera'}"></td>
      <td>${rt('tot')}</td><td>${rt('tod')}</td><td>${origem(e)}</td>${isAdmin()?`<td>${donoTxt(e.id)}</td>`:''}
      <td>${nv?`<button class="sm ghost" data-act="delnovo" data-id="${e.id}" aria-label="Tirar este barco novo">✕</button>`:''}${er&&(e.src==='manual'||e.src==='orc')?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o rating deste barco">${e.src==='orc'?'Limpar rating':'Limpar manual'}</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
