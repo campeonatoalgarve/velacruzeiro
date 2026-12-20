@@ -4441,23 +4441,27 @@ function adrDatas(a,b){ const p=d=>/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||''), x=p(
   if(x[1]===y[1]) return `${+x[3]} de ${IR_MESES[+x[2]-1]} a ${adrDataTxt(b)}`;
   return adrDataTxt(a)+' a '+adrDataTxt(b); }
 const adrRankings=st=>Object.keys(st.rks||{}).filter(k=>st.rks[k]==='ok').map(k=>(rkLista().find(r=>r.id===k)||{}).nome).filter(Boolean);
-/* Valores iniciais do modelo (os habituais nas regatas da região) */
+/* Campos que são do clube e não da regata: num AdR novo vêm do último que o clube que está a editar gravou (qualquer prova) */
+const ADR_DO_CLUBE=['apoios','quadro','vhf','whatsapp','compMin','certHoras','grupos','gruposTxt','minGrupo','inscForma','inscHora','taxa','taxaInclui','taxaAtraso','confLocal','confIni','confFim','confDocs','licPub','estrangeiros','juntar','penal','scp','motor','metodo','metodoTxt','minRegatas','descartes','tracking','fundear','amarras','premios','premiosOpen','seguroMin','contactos','anexos'];
+/* Clube que está a editar: o próprio clube se for organizador; para a ARVS ou o PCR, o clube organizador da prova */
+const adrClubeEd=st=>orgDe(st)?V.club:st.club;
+/* Valores iniciais do modelo (os habituais nas regatas da região), com os dados do clube que está a editar */
 function adrDefeito(st){
   const [d1,d2]=irDatasDaEtapa(st), rk=adrRankings(st), camp=!st.prova||rk.some(n=>/campeonato/i.test(n));
-  const cl=st.club?clubName(st.club):'', cl2=st.club2?clubName(st.club2):'';
+  const ce=adrClubeEd(st), outro=ce===st.club2?st.club:st.club2, cl=ce?clubName(ce):'', cl2=outro?clubName(outro):'', sede=cl?'na sede do '+cl:'';
   return {nome:st.name, local:st.name, dia1:d1, dia2:d2, clube:cl, coorg:cl2, apoios:'', rankings:rk.join('; ')||(camp?`Campeonato do Algarve de Cruzeiros ${S.season||''}`.trim():''),
     rfev:false, osrEd:'2026-2027', osrCat:'4', osrAlt:'', regul:camp?`Regulamento do Campeonato do Algarve de Cruzeiros ${S.season||''}`.trim():'', prazo903:'24', altClasse:'', traducoes:false,
     quadro:ADR_URL, vhf:'72', whatsapp:true,
     compMin:'6,00', certHoras:'48', grupos:'reg', gruposTxt:'', minGrupo:'4',
     inscForma:`na página do campeonato (${ADR_URL})`, inscData:'', inscHora:'18:00', taxa:'', taxaInclui:'', taxaAtraso:'',
-    confLocal:'', confData:d1, confIni:'', confFim:'', confDocs:'', estrangeiros:false, licPub:true,
+    confLocal:sede, confData:d1, confIni:'', confFim:'', confDocs:'', estrangeiros:false, licPub:true,
     programa:[{data:d1,hora:'',oque:'Confirmação das inscrições'},{data:d1,hora:'',oque:'Reunião de timoneiros'},{data:d1,hora:'',oque:'1.º sinal de advertência – todas as classes'}],
     nRegatas:'1', porDia:'', ultimaHora:'', juntar:true, social:'',
     irQuando:'', selagem:'', area:'', meteo:false, meteoHora:'23:59', percurso:'costeiro', milhas:'',
     penal:'2', scp:'', motor:true,
     metodo:'tod', metodoTxt:'', minRegatas:'1', descartes:'', coef:'', prologo:'', prologoNome:'', recorde:'',
     tracking:'', amarras:'', fundear:'', premios:'3 primeiros da classificação geral ORC\n3 primeiros de cada grupo ORC constituído', premiosOpen:true, seguroMin:'',
-    contactos:'', anexos:'', extra:''};
+    contactos:[cl,cl2].filter(Boolean).join('\n'), anexos:'', extra:''};
 }
 const adrT=v=>String(v==null?'':v).trim();
 const adrFim=v=>adrT(v).replace(/[.;]+$/,'');
@@ -4500,7 +4504,7 @@ function adrSecoes(d,st){
   const ins=[P(`5.1 As inscrições fazem-se ${adrFim(d.inscForma)||'(por preencher)'}, até às ${adrB(adrHora(d.inscHora))} de ${adrB(adrDataTxt(d.inscData))}.`),
     P(`5.2 Taxa de inscrição: ${adrB(d.taxa)}.${adrFim(d.taxaInclui)?' A taxa inclui '+adrFim(d.taxaInclui)+'.':''}${adrFim(d.taxaAtraso)?' Inscrições depois da data limite: '+adrFim(d.taxaAtraso)+'.':''}`),
     P('5.3 A inscrição só fica válida depois do pagamento da taxa. Ao inscrever o barco, o proprietário ou o seu representante aceita submeter-se às regras (RRV 4).'),
-    P(`5.4 A inscrição será confirmada ${adrFim(d.confLocal)?'em '+adrB(d.confLocal):'(local por preencher)'}, no dia ${adrB(adrDataTxt(d.confData))}${adrT(d.confIni)?`, das ${adrB(adrHora(d.confIni))}`:''}${adrT(d.confFim)?` às ${adrB(adrHora(d.confFim))}`:''}, com apresentação de: certificado ORC (exceto ORC Open), apólice de seguro válida, licenças desportivas FPV ou da federação do país${d.licPub?', licença de publicidade, quando aplicável':''}${adrFim(d.confDocs)?', '+adrFim(d.confDocs):''}.`)];
+    P(`5.4 A inscrição será confirmada ${adrFim(d.confLocal)?adrB(d.confLocal):'(local por preencher)'}, no dia ${adrB(adrDataTxt(d.confData))}${adrT(d.confIni)?`, das ${adrB(adrHora(d.confIni))}`:''}${adrT(d.confFim)?` às ${adrB(adrHora(d.confFim))}`:''}, com apresentação de: certificado ORC (exceto ORC Open), apólice de seguro válida, licenças desportivas FPV ou da federação do país${d.licPub?', licença de publicidade, quando aplicável':''}${adrFim(d.confDocs)?', '+adrFim(d.confDocs):''}.`)];
   if(d.estrangeiros) ins.push(P('5.5 Os velejadores estrangeiros apresentam a licença emitida pela sua federação nacional.'));
   sec('5','INSCRIÇÃO',ins);
   sec('6','PUBLICIDADE',P('6.1 Os barcos podem ser obrigados a exibir publicidade escolhida e fornecida pela AO, segundo o Regulamento 20 da World Sailing (Código de Publicidade).'),
@@ -4569,7 +4573,8 @@ async function adrLer(st){
   try{ const r=JSON.parse(await gasCall('adrLer',CAP.code||'',st.id));
     if(!r.ok) E.err=r.code==='fn'?'O servidor ainda não tem o editor do Anúncio de Regata (falta implementar a versão nova no Apps Script).':r.code==='denied'?'Sem permissão para esta prova, ou a sessão expirou.':'Não foi possível ler ('+r.code+').';
     else { const base=!r.adr&&r.base?irCopia(r.base.dados):null; if(base){ ['dia1','dia2','inscData','confData','extra'].forEach(k=>delete base[k]); (base.programa||[]).forEach(x=>x.data=''); }
-      E.rec=r.adr||null; E.aprova=r.aprova!==false; E.dados=Object.assign(adrDefeito(st),r.adr?irCopia(r.adr.dados):base||{}); E.base=base?r.base.epoca:''; E.dirty=false; E.err=''; }
+      const doCl={}; if(r.clube&&r.clube.dados) ADR_DO_CLUBE.forEach(k=>{ if(r.clube.dados[k]!=null&&r.clube.dados[k]!=='') doCl[k]=irCopia(r.clube.dados[k]); });
+      E.rec=r.adr||null; E.aprova=r.aprova!==false; E.dados=Object.assign(adrDefeito(st),r.adr?irCopia(r.adr.dados):Object.assign(doCl,base||{})); E.base=base?r.base.epoca:''; E.dirty=false; E.err=''; }
   }catch(e){ E.err='Não foi possível ler: '+String(e&&e.message||e); }
   E.lido=true; E.busy=''; render();
 }
@@ -4642,6 +4647,18 @@ async function adrPdf(st,d,op){
 }
 
 /* ---- formulário ---- */
+/* Resumo de cada regra do ponto 2 (e da 4.1), para quem preenche: o que é e quando muda alguma coisa */
+const ADR_REGRAS_AJUDA=`<details style="margin:0 0 10px"><summary>O que diz cada regra do ponto 2</summary><ul class="note" style="margin:6px 0 0 18px">
+  <li><b>RRV 2025-2028</b> – as Regras de Regata à Vela da World Sailing em vigor até ao fim de 2028.</li>
+  <li><b>Prescrições da FPV</b> – alterações e acrescentos que a federação portuguesa faz às RRV. Se a regata passar por águas espanholas, aplicam-se lá as da RFEV (RRV 88.1).</li>
+  <li><b>Regulamentos Desportivos da FPV</b> – licenças, seguros e outras regras da federação para as provas em Portugal.</li>
+  <li><b>ORC Rating Systems e IMS</b> – as regras do sistema de rating ORC e da medição dos barcos (certificados, tripulação, velas).</li>
+  <li><b>RRV 87</b> – permite ao AdR alterar regras de classe, por exemplo limitar velas ou o peso da tripulação. Só se preenche se for preciso.</li>
+  <li><b>Offshore Special Regulations (OSR)</b> – o equipamento de segurança obrigatório a bordo. Categoria 3: regatas costeiras em mar aberto, mais longe da costa ou de noite; Categoria 4: regatas curtas junto à costa, de dia; Categoria 5: regatas inshore em águas abrigadas.</li>
+  <li><b>RIEAM</b> – o regulamento para evitar abalroamentos no mar. Do pôr ao nascer do sol substitui a Parte 2 das RRV (regras de rumo entre barcos).</li>
+  <li><b>RRV 63.5(c)</b> – se o AdR e as IR se contradisserem, a Comissão de Protestos aplicaria a regra que achar mais justa. O AdR troca isso por uma regra simples: prevalecem as IR.</li>
+  <li><b>RRV 90.3(e)</b> – fecha as classificações: depois de passarem 24 horas sobre o fim do prazo de protestos da última regata, a última decisão da Comissão de Protestos ou a publicação dos resultados, já não se pode pedir que as classificações sejam alteradas (exceto por decisões das RRV 6, 69 ou 71). O AdR pode mudar as 24 horas.</li>
+  <li><b>RRV 60 (no ponto 4.1)</b> – o rating atribuído aos barcos ORC Open não pode ser motivo de protesto nem de pedido de reparação.</li></ul></details>`;
 const adrBlocoHtml=b=>b.t==='li'?`<ul style="margin:4px 0 4px 18px">${b.items.map(x=>`<li>${irRico(x)}</li>`).join('')}</ul>`:irBlocoHtml(b);
 function secAdR(filt){
   const list=S.stages.filter(s=>gereADR(s)&&(!filt||filt(s)));
@@ -4667,14 +4684,14 @@ function secAdR(filt){
   const form=`<div class="card" style="margin-bottom:14px">
     <h3 style="margin-top:0">Prova e organização (cabeçalho e 1)</h3><div class="grid2"><div>${inp('nome','Nome da regata')}${inp('local','Local(is)','placeholder="ex.: Lagos – Palos de la Frontera"')}${inp('clube','Clube organizador')}${inp('coorg','Co-organizadores (opcional)')}</div>
     <div>${inp('dia1','Data de início','type="date"')}${inp('dia2','Data de fim (vazio se for só um dia)','type="date"')}${inp('apoios','1.2 Apoios (opcional)','placeholder="ex.: Câmara Municipal de …, Marina de …"')}${inp('rankings','Pontua para (opcional)','placeholder="ex.: Campeonato do Algarve de Cruzeiros 2026/27"')}</div></div>
-    <h3>Regras (2)</h3><div class="grid2"><div>${sel('osrCat','Categoria OSR',[['3','3 – costeira / offshore'],['4','4 – costeira junto à costa'],['5','5 – inshore']])}${inp('osrEd','Edição das OSR')}${inp('prazo903','Prazo da RRV 90.3(e), em horas','inputmode="numeric"')}</div>
+    <h3>Regras (2)</h3>${ADR_REGRAS_AJUDA}<div class="grid2"><div>${sel('osrCat','Categoria OSR',[['3','3 – costeira / offshore'],['4','4 – costeira junto à costa'],['5','5 – inshore']])}${inp('osrEd','Edição das OSR')}${inp('prazo903','Prazo da RRV 90.3(e), em horas','inputmode="numeric"')}</div>
     <div>${inp('regul','Regulamento do ranking (vazio se não pontuar)')}${inp('osrAlt','Alterações às OSR (opcional)')}${inp('altClasse','Alterações às regras ORC, RRV 87 (opcional)')}</div></div>
     ${chk('rfev','A regata passa por águas espanholas (prescrições da RFEV)')}${chk('traducoes','Há versões em inglês e espanhol')}
     <h3>Comunicação (3)</h3><div class="grid2">${inp('quadro','Quadro Oficial de Avisos')}${inp('vhf','Canal VHF','inputmode="numeric"')}</div>${chk('whatsapp','Grupo WhatsApp com os participantes')}
     <h3>Elegibilidade e classes (4)</h3><div class="grid2"><div>${inp('compMin','Comprimento mínimo (m)')}${inp('certHoras','Antecedência mínima do certificado (horas)','inputmode="numeric"')}</div>
-    <div>${sel('grupos','Grupos ORC',[['reg','Os do Regulamento do Campeonato'],['proprios','Grupos próprios']])}${d.grupos==='proprios'?inp('gruposTxt','Grupos próprios e limites','placeholder="ex.: Grupo A CDL ≥ 10,00; Grupo B CDL < 10,00; Sportboat"'):''}${inp('minGrupo','Mínimo de barcos por grupo','inputmode="numeric"')}</div></div>
+    <div>${sel('grupos','Grupos ORC',[['reg','Grupos ORC do Campeonato do Algarve'],['proprios','Grupos próprios']])}${d.grupos==='proprios'?inp('gruposTxt','Grupos próprios e limites','placeholder="ex.: Grupo A CDL ≥ 10,00; Grupo B CDL < 10,00; Sportboat"'):''}${inp('minGrupo','Mínimo de barcos por grupo','inputmode="numeric"')}</div></div>
     <h3>Inscrição (5)</h3><div class="grid2"><div>${inp('inscForma','Onde se inscrevem (completa «As inscrições fazem-se …»)')}${inp('inscData','Data limite','type="date"')}${inp('inscHora','Hora limite','type="time"')}${inp('taxa','Taxa de inscrição','placeholder="ex.: 40 € por tripulante; 30 € até 15 anos"')}</div>
-    <div>${inp('taxaInclui','A taxa inclui (opcional)','placeholder="ex.: os atos sociais e as ofertas da regata"')}${inp('taxaAtraso','Depois da data limite (opcional)','placeholder="ex.: taxa adicional de 80 € por barco"')}${inp('confLocal','Confirmação: local','placeholder="ex.: secretariado na Marina de Lagos"')}<div class="grid2">${inp('confData','Confirmação: dia','type="date"')}<div class="grid2">${inp('confIni','Das','type="time"')}${inp('confFim','Às','type="time"')}</div></div></div></div>
+    <div>${inp('taxaInclui','A taxa inclui (opcional)','placeholder="ex.: os atos sociais e as ofertas da regata"')}${inp('taxaAtraso','Depois da data limite (opcional)','placeholder="ex.: taxa adicional de 80 € por barco"')}${inp('confLocal','Confirmação: local (completa «será confirmada …»)','placeholder="ex.: no secretariado da Marina de Lagos"')}<div class="grid2">${inp('confData','Confirmação: dia','type="date"')}<div class="grid2">${inp('confIni','Das','type="time"')}${inp('confFim','Às','type="time"')}</div></div></div></div>
     ${inp('confDocs','Outros documentos a apresentar (opcional)','placeholder="ex.: livrete da embarcação"')}${chk('licPub','Pedir licença de publicidade, quando aplicável')}${chk('estrangeiros','Esperam-se velejadores estrangeiros')}
     <h3>Programa (7)</h3>${prog}<div class="grid2">${inp('nRegatas','Número de regatas previstas','inputmode="numeric"')}${inp('porDia','Máximo de regatas por dia (opcional)','inputmode="numeric"')}</div>
     <div class="grid2">${inp('ultimaHora','Último dia: sem sinal de advertência depois das','type="time"')}<div></div></div>${chk('juntar','A CR pode juntar classes ou grupos numa largada')}
