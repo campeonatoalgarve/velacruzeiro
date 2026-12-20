@@ -2657,14 +2657,19 @@ function secBarcosClube(){
   const clube=isAdmin()?(V.cacl||''):'', gel=velaGelada(), q=norm(V.caq||''), cid=CLS_ORC;
   const L=(S.entries[cid]||[]).filter(e=>(isAdmin()||e.club===V.club)&&(!clube||e.club===clube)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt'));
   const sel=isAdmin()?`<label class="f">Clube<select id="caClube"><option value="">todos</option>${S.clubs.map(k=>`<option value="${k.code}" ${k.code===clube?'selected':''}>${esc(k.code)}</option>`).join('')}</select></label>`:'';
+  const num=v=>v!=null&&v!==''?esc(String(v).replace('.',',')):'', ano=+String(S.season||'').slice(0,4)||new Date().getFullYear();
+  const cdl=e=>{ const v=parseFloat(String(e.cdl==null?'':e.cdl).replace(',','.')); return v>0?v:null; };
+  /* subclasses a que o barco pode pertencer (regulamento 7.1.4); o grupo final de cada prova depende de haver 4 barcos */
+  const subs=e=>[...(e.sb?['Sportboat']:[]),...(+e.anoC>1800&&ano-+e.anoC>=30?['Clássico']:[]),...(cdl(e)!=null?[cdl(e)<9?'CDL < 9,00':'CDL ≥ 9,00']:[])];
   const linha=e=>{ const nq=norm([e.name,e.sail,e.marca,e.modelo,e.skipper].join(' '));
     return `<tr data-caq="${esc(nq)}"${q&&!nq.includes(q)?' hidden':''}><td class="stick"><b>${esc(e.name||'')}</b>${isAdmin()?`<div class="mute" style="font-size:.85em">${esc(e.club||'')}</div>`:''}</td>
      <td>${gel?esc(e.sail||''):`<input class="sail" style="width:6.5em" data-cav="${cid}|${e.id}" value="${esc(e.sail||'')}" maxlength="20" aria-label="Vela de ${esc(e.name||'')}">`}</td>
      <td>${esc([e.marca,e.modelo].filter(Boolean).join(' '))}</td><td>${esc(e.skipper||'')}</td>
-     <td>${e.open?'<span class="badge b-prov">ORC Open</span>':'<span class="badge">ORC</span>'}</td><td>${e.cdl!=null&&e.cdl!==''?esc(String(e.cdl).replace('.',',')):''}</td></tr>`; };
-  return `<div class="card"><h2>Embarcações${isAdmin()?'':' do clube'}</h2><p class="note">Os barcos inscritos ${isAdmin()?'pelos clubes':'pelo clube'} em ${esc(S.season)}. Aqui só se corrige o número de vela; os outros dados do barco alteram-se em «Inscritos» ou pelo dono, em «Os meus barcos».${gel?' <b>As velas estão congeladas: a etapa está a decorrer.</b>':''}</p>
+     <td>${e.open?'<span class="badge b-prov">Sem certificado (ORC Open)</span>':'<span class="badge b-conf">Válido (ORC)</span>'}</td>
+     <td>${num(e.cdl)}</td><td>${num(e.tod)||(e.open?'<span class="mute">pendente</span>':'')}</td><td>${num(e.tot)||(e.open?'<span class="mute">pendente</span>':'')}</td><td>${esc(subs(e).join(' · '))}</td></tr>`; };
+  return `<div class="card"><h2>Embarcações${isAdmin()?'':' do clube'}</h2><p class="note">Os barcos inscritos ${isAdmin()?'pelos clubes':'pelo clube'} em ${esc(S.season)}. Aqui só se corrige o número de vela; os outros dados do barco alteram-se em «Inscritos» ou pelo dono, em «Os meus barcos». ToD e ToT são os «All Purpose» do certificado (ou o rating atribuído, nos ORC Open). As subclasses são aquelas a que o barco pode pertencer: em cada prova, Sportboat e Clássicos só se formam com 4 barcos; senão o barco conta no grupo do CDL.${gel?' <b>As velas estão congeladas: a etapa está a decorrer.</b>':''}</p>
    <div class="row" style="align-items:flex-end;margin-bottom:8px"><label class="f">Procurar<input id="caq" type="search" value="${esc(V.caq||'')}" placeholder="barco, vela, modelo ou timoneiro" autocomplete="off"></label>${sel}</div>
-   ${L.length?`<div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Vela</th><th>Marca e modelo</th><th>Timoneiro</th><th>Classe</th><th>CDL</th></tr></thead><tbody>${L.map(linha).join('')}</tbody></table></div>
+   ${L.length?`<div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Vela</th><th>Marca e modelo</th><th>Timoneiro</th><th>Certificado</th><th>CDL</th><th>ToD (s/MN)</th><th>ToT</th><th>Subclasses</th></tr></thead><tbody>${L.map(linha).join('')}</tbody></table></div>
    ${!gel?'<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="cavsave">Gravar</button></div>':''}`:'<div class="empty">Sem embarcações inscritas.</div>'}</div>`;
 }
 /* Passa para S.entries as velas alteradas (as etapas já feitas ficam com a vela antiga) */
