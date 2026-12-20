@@ -2578,14 +2578,16 @@ function donoTxt(id){ if(DN.m===null){ if(!DN.busy&&CAP.code){ DN.busy=true; gas
   if(DN.m.err) return '<span class="mute" title="O servidor ainda não tem esta função (falta implementar)">?</span>';
   const d=DN.m[id]; return d?`${esc(d.nome)}<div class="mute" style="font-size:12px">${d.atleta?'atleta':'utilizador'} ${esc(d.user)}</div>`:'<span class="mute">sem conta</span>'; }
 function secInscritosCru(){
-  usaCls(clsCampeonato()); const ents=(S.entries[CLS_ORC]||[]).slice().sort(bySailClub), pr=ratingPode(), gel=false;
+  usaCls(clsCampeonato()); const ents=(S.entries[CLS_ORC]||[]).slice().sort(bySailClub), gel=false;
   const st=stage(V.stage)||S.stages.filter(s=>!s.prova)[0], pres=st?(S.present[st.id]||{}):{};
+  /* rating: a ARVS em todos; o clube organizador desta prova nos barcos inscritos nela, de qualquer clube (regra do servidor) */
+  const pr=isAdmin()||(!!st&&canStage(st)), podeRat=e=>isAdmin()||(pr&&!!pres[e.id]);
   if(st&&V.stage!==st.id) V.stage=st.id;
   const podeInsc=e=>!!st&&(canStage(st)||canEntry(e));
   const origem=e=>e.src==='manual'?'Manual':e.src==='orc'&&e.fonte?((e.fonte.t==='proprio'||e.fonte.t==='antigo')?`ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4)||e.fonte.ano||'')}${e.fonte.est?' est.':''}`:e.fonte.t==='equiv'?`Equivalente ${esc(e.fonte.eq||e.fonte.classe||'')} (${esc(e.fonte.pais||'')})`:`Modelo ${esc(e.fonte.nome||'')} (${esc(e.fonte.pais||'')}${e.fonte.ano?' '+esc(String(e.fonte.ano))+(e.fonte.est?' est.':''):''})`):e.open?'ORC Open':'Certificado';
-  return `${cardPedBarcos()}${st?stageSelect(()=>true):''}<p class="note">${ents.length} barco(s) na base. Os dados dos barcos (vela, nome, modelo, timoneiro, ano, CDL, Sportboat) alteram-se em O meu clube → <b>Embarcações</b>; aqui trata-se do que é da prova. A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'O rating só é alterado pela ARVS e pelo clube organizador.'} A vela é facultativa (nem todos os barcos a têm). A marca e o modelo (por exemplo Elan e 333) servem para procurar certificados de barcos iguais. O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
+  return `${cardPedBarcos()}${st?stageSelect(()=>true):''}<p class="note">${ents.length} barco(s) na base. Os dados dos barcos (vela, nome, modelo, timoneiro, ano, CDL, Sportboat) alteram-se em O meu clube → <b>Embarcações</b>; aqui trata-se do que é da prova. A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?(isAdmin()?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'Como organizador desta prova, pode atribuir o rating (certificado, ToT e ToD) aos barcos inscritos nela, de qualquer clube: marque primeiro «Na etapa». Um valor manual sobrepõe-se sempre ao do sistema.'):'O rating só é alterado pela ARVS e pelo clube organizador da prova.'} A vela é facultativa (nem todos os barcos a têm). A marca e o modelo (por exemplo Elan e 333) servem para procurar certificados de barcos iguais. O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
    <div class="scroll"><table><thead><tr><th>Na etapa</th><th title="Facultativo">Vela</th><th class="stick">Barco</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th>${isAdmin()?'<th title="Conta a que o barco está associado («Os meus barcos»): só a ARVS vê">Conta</th>':''}<th></th></tr></thead><tbody>
-   ${ents.map(e=>{ const ed=canEntry(e), er=ed&&pr, v=f=>esc(e[f]||'');
+   ${ents.map(e=>{ const er=podeRat(e), v=f=>esc(e[f]||'');
      const rt=(f)=>er?`<input class="small" data-ent="${e.id}" data-f="${f}" data-orig="${esc(fRat(e[f]))}" value="${esc(fRat(e[f]))}" inputmode="decimal">`:esc(fRat(e[f]))||'<span class="mute">—</span>';
      return `<tr><td><input type="checkbox" data-pres="${e.id}" ${pres[e.id]?'checked':''} ${podeInsc(e)?'':'disabled'} aria-label="inscrito na etapa"></td>
      <td>${v('sail')}</td><td class="stick"><b>${v('name')}</b></td><td>${v('marca')}</td><td>${v('modelo')}</td><td>${v('skipper')}</td>
@@ -3954,6 +3956,7 @@ document.addEventListener('change', ev=>{
     else if(t.dataset.f==='pct'){ const v=parseFloat(t.value.replace(',','.')); l.pct=v>0&&v<=100?v:20; }
     stash({race:editorToRace(V.editor,true)}); render(); }
 });
+document.addEventListener('change',ev=>{ const t=ev.target; if(MOD==='cru'&&t&&t.dataset&&t.dataset.pres&&V.sec==='inscritos'){ readEntryInputs(); lerPresCru(); DIRTY=true; render(); } });
 function lerPresCru(){ const st=stage(V.stage); if(!st) return; S.present[st.id]=S.present[st.id]||{}; document.querySelectorAll('[data-pres]').forEach(i=>{ if(!i.disabled){ if(i.checked) S.present[st.id][i.dataset.pres]=true; else delete S.present[st.id][i.dataset.pres]; } }); }
 function readEntryInputs(){ document.querySelectorAll('[data-ent]').forEach(i=>{ const e=S.entries[V.cls].find(x=>x.id===i.dataset.ent); if(!e) return;
   if(CRU){ if(i.disabled) return; const f=i.dataset.f;
