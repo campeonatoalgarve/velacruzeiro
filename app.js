@@ -4427,11 +4427,10 @@ window.addEventListener('beforeunload',ev=>{ if(Object.values(IR.m).some(E=>E.di
 /* ---------- Anúncio de Regata por prova (só cruzeiros, editor) ----------
    Modelo padrão comum a todas as regatas de cruzeiro (RRV 2025-2028, Apêndice J1, e regras ORC). O texto fixo e a
    numeração são sempre iguais; o clube preenche os campos e escolhe as cláusulas opcionais.
-   Circuito como nas IR: rascunho → submetido → aprovado e publicado (ARVS ou PCR; numa prova de clube, o próprio clube)
-   ou devolvido com o motivo. Uma alteração depois de publicado substitui o PDF e sai como versão nova. */
+   Quem o prepara publica logo, sem aprovação: ARVS, clube organizador (também o gestor de cruzeiros do clube) e PCR.
+   Uma alteração depois de publicado substitui o PDF e sai como versão nova. */
 const ADR={m:{}};
 const gereADR=st=>MOD==='cru'&&!!CAP.code&&!!st&&(isAdmin()||orgDe(st)||cargoEm(st)==='PCR');
-const aprovaADR=st=>gereADR(st)&&(isAdmin()||cargoEm(st)==='PCR'||(!!st.prova&&orgDe(st)));
 const temAdrTab=()=>MOD==='cru'&&!!CAP.gas&&S.stages.some(gereADR);
 const ADR_URL='https://campeonatoalgarve.github.io/velacruzeiro/';
 const ADR_EST={rascunho:['b-prov','Rascunho'],submetido:['b-prov','Submetido – aguarda aprovação'],devolvido:['b-prov','Devolvido ao clube'],publicado:['b-conf','Publicado']};
@@ -4570,7 +4569,7 @@ async function adrLer(st){
   try{ const r=JSON.parse(await gasCall('adrLer',CAP.code||'',st.id));
     if(!r.ok) E.err=r.code==='fn'?'O servidor ainda não tem o editor do Anúncio de Regata (falta implementar a versão nova no Apps Script).':r.code==='denied'?'Sem permissão para esta prova, ou a sessão expirou.':'Não foi possível ler ('+r.code+').';
     else { const base=!r.adr&&r.base?irCopia(r.base.dados):null; if(base){ ['dia1','dia2','inscData','confData','extra'].forEach(k=>delete base[k]); (base.programa||[]).forEach(x=>x.data=''); }
-      E.rec=r.adr||null; E.aprova=!!r.aprova; E.dados=Object.assign(adrDefeito(st),r.adr?irCopia(r.adr.dados):base||{}); E.base=base?r.base.epoca:''; E.dirty=false; E.err=''; }
+      E.rec=r.adr||null; E.aprova=r.aprova!==false; E.dados=Object.assign(adrDefeito(st),r.adr?irCopia(r.adr.dados):base||{}); E.base=base?r.base.epoca:''; E.dirty=false; E.err=''; }
   }catch(e){ E.err='Não foi possível ler: '+String(e&&e.message||e); }
   E.lido=true; E.busy=''; render();
 }
