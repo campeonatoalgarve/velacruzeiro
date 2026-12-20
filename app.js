@@ -2500,9 +2500,8 @@ function propRatAplicar(soId){
     if(p.tipo==='proprio'){ e.open=false; if(c.cdl&&String(e.cdl||'')!==String(c.cdl)){ e.cdl=String(c.cdl); cdl++; } if(!e.anoC&&c.constr>1800) e.anoC=Math.round(c.constr); }
     n++; });
   if(soId){ /* um só barco: tira-o da lista e deixa o painel aberto nos restantes */
-    const nome=((S.entries[CLS_ORC]||[]).find(x=>x.id===soId)||{}).name||'';
-    P.prop=P.prop.filter(p=>p.id!==soId); if(!P.prop.length) V.propRat=null;
-    V.msg=n?['warn',`Rating aplicado a ${nome}${cdl?' (CDL atualizado)':''}${sb?' · marcado como Sportboat':''}. Carregue em «Gravar inscritos» para guardar.`]:null; render(); return; }
+    const p=P.prop.find(x=>x.id===soId); if(p&&n){ const c=p.sel; p.feito=`ToT ${String(c.tot).replace('.',',')} · ToD ${String(c.tod).replace('.',',')}${cdl?' · CDL atualizado':''}${sb?' · marcado como Sportboat':''}.`; }
+    V.msg=null; V.anc=null; render(); return; }
   V.propRat=null; V.msg=n?['warn',`${n} rating(s) aplicado(s)${cdl?` (CDL atualizado em ${cdl} barco(s) com certificado próprio)`:''}${sb?`; ${sb} marcado(s) como Sportboat pela divisão ORC do certificado`:''}. Carregue em «Gravar inscritos» para guardar.`]:null; render();
 }
 async function propRatEquiv(id){
@@ -2558,7 +2557,8 @@ function propRatPanel(){
   if(P.err) return cab+`<div class="msg warn">${esc(P.err)}</div>`+fim;
   const ents=S.entries[CLS_ORC]||[], nome=id=>{ const e=ents.find(x=>x.id===id); return e?e.name:'?'; };
   const dest={POR:'Portugal',ESP:'Espanha',outra:'outra zona'};
-  const lin=P.prop.map(p=>{ const c=p.sel, av=p.avisos.length?`<div class="mute pw">⚠ ${p.avisos.map(esc).join('; ')}</div>`:'';
+  const lin=P.prop.map(p=>{ if(p.feito) return `<tr><td><b>${esc(nome(p.id))}</b></td><td colspan="6"><span class="badge b-conf">Aplicado</span> ${esc(p.feito)} <span class="mute">Falta «Gravar inscritos».</span></td></tr>`;
+    const c=p.sel, av=p.avisos.length?`<div class="mute pw">⚠ ${p.avisos.map(esc).join('; ')}</div>`:'';
     const eqc=`<td><input type="text" data-eqq="${esc(p.id)}" value="${esc(p.eqq||'')}" placeholder="ex.: Beneteau First 36.7" aria-label="modelo equivalente de ${esc(nome(p.id))}"><button class="ghost" data-act="propeq" data-id="${esc(p.id)}">Procurar</button>${P.eqmsg&&P.eqmsg[p.id]?`<div class="mute pw">${esc(P.eqmsg[p.id])}</div>`:''}</td>`;
     if(!c) return `<tr><td><b>${esc(nome(p.id))}</b></td><td colspan="4"><span class="mute">Nada encontrado nos ficheiros. Pode procurar um modelo equivalente (à direita) ou procurar no Sailor Services e inserir o rating à mão.</span>${av}</td><td></td>${eqc}</tr>`;
     const sel=p.tipo==='equiv'&&p.eq?`<select data-eqsel="${esc(p.id)}" aria-label="certificado equivalente">${p.eq.map((x,i)=>`<option value="${i}" ${i===p.eqi?'selected':''}>${esc(dest[x.passo]||'')}${x.ano?' '+x.ano+(x.est?' est.':''):''}: ${esc(x.nome)} (${esc(x.classe)}) · ToT ${esc(String(x.tot).replace('.',','))}</option>`).join('')}</select>${p.eqaprox?'<div class="mute pw">⚠ sem modelo exatamente igual; são modelos de nome parecido</div>':''}`:'';
