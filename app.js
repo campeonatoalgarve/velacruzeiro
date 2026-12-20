@@ -2665,7 +2665,7 @@ function secBarcosClube(){
   return `<div class="card"><h2>Embarcações${isAdmin()?'':' do clube'}</h2><p class="note">Os barcos inscritos ${isAdmin()?'pelos clubes':'pelo clube'} em ${esc(S.season)}. Aqui só se corrige o número de vela; os outros dados do barco alteram-se em «Inscritos» ou pelo dono, em «Os meus barcos».${gel?' <b>As velas estão congeladas: a etapa está a decorrer.</b>':''}</p>
    <div class="row" style="align-items:flex-end;margin-bottom:8px"><label class="f">Procurar<input id="caq" type="search" value="${esc(V.caq||'')}" placeholder="barco, vela, modelo ou timoneiro" autocomplete="off"></label>${sel}</div>
    ${L.length?`<div class="scroll"><table><thead><tr><th class="stick">Barco</th><th>Vela</th><th>Marca e modelo</th><th>Timoneiro</th><th>Classe</th><th>CDL</th></tr></thead><tbody>${L.map(linha).join('')}</tbody></table></div>
-   ${!gel?'<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="cavsave">Gravar velas</button></div>':''}`:'<div class="empty">Sem embarcações inscritas.</div>'}</div>`;
+   ${!gel?'<div class="row" style="margin-top:12px"><button type="button" class="pri" data-act="cavsave">Gravar</button></div>':''}`:'<div class="empty">Sem embarcações inscritas.</div>'}</div>`;
 }
 /* Passa para S.entries as velas alteradas (as etapas já feitas ficam com a vela antiga) */
 function caLerVelas(){ let n=0; document.querySelectorAll('[data-cav]').forEach(i=>{ const [cid,eid]=i.dataset.cav.split('|'), e=(S.entries[cid]||[]).find(x=>x.id===eid), v=i.value.trim();
