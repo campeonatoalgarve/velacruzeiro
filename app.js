@@ -2182,7 +2182,7 @@ function cardCruLd(){ return `<div class="card" style="max-width:560px;margin-to
    <div class="row" style="margin-top:12px"><button class="pri" data-act="atlcruld">Juntar a licença</button></div><div class="nearmsg" data-near="cruld"></div></div>`; }
 async function atlCruLd(){ const ld=((document.getElementById('cruLd')||{}).value||'').trim(); if(!ld){ V.msg=['err','Escreva a licença desportiva.']; render(); return; }
   try{ const r=JSON.parse(await gasCall('contaCruzeiroLd',CAP.code||'',{ld}));
-    if(r.ok){ r.user=CAP.user||''; ATL.conta=null; gasSessao(r); sesGrav(r); V.msg=['ok','Licença juntada à conta.']; }
+    if(r.ok){ r.user=CAP.user||''; ATL.conta=null; gasSessao(r); sesGrav(r); V.msg=['ok','Licença adicionada à conta.']; }
     else V.msg=['err',({ld:'A licença desportiva deve ter só algarismos (até 12).',nasc:'A data de nascimento da conta não é igual à da inscrição com essa licença. Fale com o seu clube ou com a ARVS.',existe:'Já existe uma conta para essa licença desportiva.',temconta:'Essa licença já tem acesso à página como clube, treinador ou oficial. Entre com esse utilizador.',bloq:'Demasiadas tentativas. Espere uma hora.',jatem:'Esta conta já tem licença.'})[r.code]||('Não foi possível juntar a licença ('+r.code+').')]; }
   catch(e){ V.msg=['err','Não foi possível juntar a licença: '+String(e&&e.message||e)]; }
   render(); }
@@ -3955,7 +3955,7 @@ function irSecoes(d,st){
   add('14.1',P('Os tempos limite e os tempos alvo são os seguintes:'),T(['Classe','Tempo limite (min)','Tempo limite Baliza 1 (min)','Tempo Alvo Regata (min)'],(d.tempos||[]).map(r=>[r.c,r.lim,r.b1,r.alvo])));
   add('15.2',P(`Os protestos, os pedidos de reparação ou de reabertura e todos os restantes pedidos e declarações às comissões são apresentados através da página do campeonato (${IR_URL}), dentro do tempo limite apropriado. Em caso de falha informática ou de outro motivo válido, podem ser entregues na secretaria da regata, localizada ${irFim(d.secretaria)||'(por preencher)'}, onde também podem ser obtidos os boletins de protesto.`));
   add('15.3',P(`O tempo limite para protestar será de ${irB((d.minProtesto==null?'60':d.minProtesto)+' minutos')} após o último barco dessa classe ter chegado na última regata do dia ou após a Comissão de Regatas assinale que não se realizarão mais regatas no dia, o que for mais tarde. A indicação da hora limite para protestar será afixada no quadro de avisos.`));
-  add('15.4',P(`As notificações serão afixadas não mais tarde que 30 minutos após o tempo limite para protestar, informando os concorrentes sobre as audiências nas quais eles são uma parte ou para as quais foram indicados como testemunha e do horário das mesmas. As audiências terão lugar na sala de protestos situada ${irFim(d.sala)||'(por preencher)'}.`));
+  add('15.4',P(`As notificações serão afixadas não mais tarde que 30 minutos após o tempo limite para protestar, para informar os concorrentes sobre as audiências nas quais eles são uma parte ou para as quais foram indicados como testemunha e do horário das mesmas. As audiências terão lugar na sala de protestos situada ${irFim(d.sala)||'(por preencher)'}.`));
   add('16.1',P('Para constituir uma série, é necessário completar **1** regata.'));
   add('21.1',P(`Os barcos oficiais serão identificados com ${irB(irFim(d.barcos))}.`));
   add('25.1',P(`Os prémios serão atribuídos ${irB(irFim(d.premios))}.`));
