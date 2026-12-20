@@ -1807,7 +1807,7 @@ function viewClubes(){
   if(temIRtab()) _pr.push(['ir','Instruções de Regata']); if(CAP.gas) _pr.push(['docsp','Documentos das etapas']); 
   const _dp=[]; if(CAP.gas&&S.stages.some(podeSinal)) _dp.push(['sinais','Sinais em terra']); _dp.push(['chegadas','Chegadas']); if(CAP.gas&&(isAdmin()||S.stages.some(orgDe))) _dp.push(['hlim','Hora limite protestos']);
   if(temAvctab()) _dp.push(['avc','Avisos aos concorrentes']); if(CAP.gas) _dp.push(['juri','Comissões e pedidos']);
-  const rowsClube=[...(CAP.gas?[['O meu clube',[['treins',isAdmin()?'Treinadores':'Treinadores do meu clube'],['catletas','Atletas'],...(isAdmin()?[]:[['rankings',RK_CLUBES?'Rankings e provas':'Provas do clube']])]]]:[]),['Preparar a etapa',_pr],['Dia da prova',_dp]];
+  const rowsClube=[...(CAP.gas?[['O meu clube',[...(MOD==='cru'?[]:[['treins',isAdmin()?'Treinadores':'Treinadores do meu clube']]),['catletas','Atletas'],...(isAdmin()?[]:[['rankings',RK_CLUBES?'Rankings e provas':'Provas do clube']])]]]:[]),['Preparar a etapa',_pr],['Dia da prova',_dp]];
   /* ARVS: grupos por competência, cada um com os mesmos separadores (linhas, nomes e ordem) da conta que faz essa função:
      Clubes = conta de clube; Comissão de Regatas e Comissão de Protestos = conta de oficial; Administração = só ARVS */
   let grupos=null, subtabs='', linhas=null, comSt=null, com='';
