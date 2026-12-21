@@ -2571,6 +2571,58 @@ function propRatPanel(){
    <div class="scroll"><table class="prtab"><thead><tr><th>Barco</th><th>Proposta e certificado</th><th>CDL</th><th>ToD</th><th>ToT</th><th>Aplicar</th><th>Modelo equivalente</th></tr></thead><tbody>${lin}</tbody></table></div>
    <div class="row" style="margin-top:8px"><button class="ghost" data-act="proprat0">Fechar</button></div></div>`;
 }
+/* Verificar certificados: compara os barcos com certificado presentes na etapa com os ficheiros ORC do Drive
+   (mesma função do servidor que o «Propor ratings»). Só mostra diferenças; cada uma aplica-se à mão. */
+function vcFim(st){ const d=st?diasEtapa(st):[]; return d.length?d[d.length-1]:''; }
+function vcPode(st){ if(!st) return false; if(isAdmin()) return true; const f=vcFim(st), hoje=new Date().toISOString().slice(0,10); return !f||f>=hoje; }
+async function vcPedir(){
+  V.msg=null; V.propRat=null;
+  const st=stage(V.stage), pres=st?(S.present[st.id]||{}):{}, alvo=(S.entries[CLS_ORC]||[]).filter(e=>pres[e.id]&&!e.open);
+  if(!alvo.length){ V.verCert={err:'Não há barcos com certificado inscritos nesta etapa.'}; render(); return; }
+  V.verCert={busy:true}; render();
+  try{
+    const r=JSON.parse(await gasCall('propRatings',CAP.code||'',JSON.stringify(alvo.map(e=>({id:e.id,name:e.name,sail:e.sail||'',marca:e.marca||'',modelo:e.modelo||''})))));
+    if(!r.ok){ V.verCert={err:PROP_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').')}; render(); return; }
+    const f4=x=>{ const n=numRat(x); return n?Math.round(n*10000)/10000:null; }, f1=x=>{ const n=numRat(x); return n?Math.round(n*10)/10:null; }, vir=x=>String(x).replace('.',',');
+    const lst=[]; let iguais=0;
+    alvo.forEach(e=>{ const p=r.prop.find(x=>x.id===e.id);
+      if(!p||!p.sel||p.tipo!=='proprio'){ lst.push({id:e.id,falta:true}); return; }
+      const c=p.sel, dif=[];
+      if(f4(e.tot)!==f4(c.tot)) dif.push(`ToT ${e.tot?vir(fRat(e.tot)):'—'} → ${vir(c.tot)}`);
+      if(f1(e.tod)!==f1(c.tod)) dif.push(`ToD ${e.tod?vir(fRat(e.tod)):'—'} → ${vir(c.tod)}`);
+      if(numRat(c.cdl)&&Math.round((numRat(e.cdl)||0)*100)!==Math.round(numRat(c.cdl)*100)) dif.push(`CDL ${e.cdl?vir(e.cdl):'—'} → ${vir(c.cdl)}`);
+      if(c.div){ const sb=String(c.div).toUpperCase()==='S'; if(!!e.sb!==sb) dif.push(sb?'o certificado é Sportboat e o barco não está marcado':'o certificado não é Sportboat e o barco está marcado'); }
+      if(!dif.length){ iguais++; return; }
+      const ant=e.fonte&&e.fonte.data&&c.data&&e.fonte.data!==c.data?`certificado de ${esc(c.data)} (antes ${esc(e.fonte.data)})`:c.data?`certificado de ${esc(c.data)}`:'';
+      lst.push({id:e.id,sel:c,dif,ant}); });
+    V.verCert={lst,iguais,ano:r.ano,fontes:r.fontes};
+  }catch(e){ V.verCert={err:'Não foi possível pedir ao servidor: '+String(e&&e.message||e)}; }
+  render();
+}
+function vcAplicar(id){
+  const P=V.verCert; if(!P||!P.lst) return; readEntryInputs(); lerPresCru();
+  const x=P.lst.find(q=>q.id===id), e=(S.entries[CLS_ORC]||[]).find(q=>q.id===id); if(!x||!x.sel||!e) return; const c=x.sel;
+  e.tot=String(c.tot); e.tod=String(c.tod); e.src='orc'; e.open=false;
+  e.fonte={t:'proprio',passo:c.passo||'',pais:c.pais,ref:c.ref,data:c.data,nome:c.nome,classe:c.classe,ano:c.ano,est:c.est?1:0};
+  if(c.div){ e.sb=String(c.div).toUpperCase()==='S'; e.fonte.div=String(c.div).toUpperCase(); }
+  if(c.cdl!=null&&c.cdl!=='') e.cdl=String(c.cdl);
+  x.feito=true; DIRTY=true; V.msg=null; V.anc=null; render();
+}
+function vcPanel(){
+  const P=V.verCert; if(!P) return '';
+  const cab='<div class="card" style="margin-top:12px"><h3>Verificar certificados</h3>', fim='<div class="row" style="margin-top:8px"><button class="ghost" data-act="vercert0">Fechar</button></div></div>';
+  if(P.busy) return cab+'<p class="note">A comparar com os ficheiros ORC…</p></div>';
+  if(P.err) return cab+`<div class="msg warn">${esc(P.err)}</div>`+fim;
+  const ents=S.entries[CLS_ORC]||[], nome=id=>{ const e=ents.find(q=>q.id===id); return e?e.name+(e.sail?' · '+e.sail:''):'?'; };
+  const fx=(P.fontes||[]).map(f=>`${esc(f.ficheiro)} (${esc(f.modif)})`).join('; ');
+  const lin=P.lst.map(x=>{
+    if(x.falta) return `<tr><td><b>${esc(nome(x.id))}</b></td><td colspan="2"><span class="mute">⚠ Não encontrei o certificado deste barco nos ficheiros ORC de ${esc(String(P.ano||''))}. Pode ter caducado, ou estar com outro número de vela ou nome. Confirme no ORC Sailor Services; se já não tiver certificado, desmarque «Certificado» (ARVS).</span></td></tr>`;
+    if(x.feito) return `<tr><td><b>${esc(nome(x.id))}</b></td><td colspan="2"><span class="badge b-conf">Aplicado</span> ${esc(x.dif.join(' · '))}. <span class="mute">Falta «Gravar inscritos».</span></td></tr>`;
+    return `<tr><td><b>${esc(nome(x.id))}</b></td><td>${x.dif.map(d=>`<div>${esc(d)}</div>`).join('')}${x.ant?`<div class="mute pw">${x.ant}</div>`:''}</td><td><button class="sm pri" data-act="vercertum" data-id="${esc(x.id)}">Aplicar</button></td></tr>`; }).join('');
+  const res=`${P.iguais} barco(s) em dia${P.lst.length?`; ${P.lst.length} com diferenças ou por confirmar`:''}.`;
+  return cab+`<p class="note">${res} Compara o ToT, o ToD, o CDL e a divisão Sportboat dos barcos com certificado inscritos nesta etapa com os ficheiros ORC (${fx||'Drive'}). Só mostra o que difere; carregue em «Aplicar» em cada barco e, no fim, em «Gravar inscritos». As regatas já corridas guardam o rating desse dia e não mudam.</p>
+   ${P.lst.length?`<div class="scroll"><table class="prtab"><thead><tr><th>Barco</th><th>Diferenças</th><th>Aplicar</th></tr></thead><tbody>${lin}</tbody></table></div>`:''}`+fim;
+}
 /* Pedidos de associação de barcos sem dono: a ARVS e a conta do clube do barco aceitam ou recusam. */
 const BP={l:null,busy:false};
 function bpCarregar(){ if(BP.busy||!CAP.code) return; BP.busy=true; gasCall('barPedidos',CAP.code).then(t=>{ const r=JSON.parse(t); BP.l=r.ok?(r.lista||[]):[]; }).catch(()=>{ BP.l=[]; }).finally(()=>{ BP.busy=false; render(); }); }
@@ -2606,9 +2658,9 @@ function secInscritosCru(){
      <td>${rt('tot')}</td><td>${rt('tod')}</td><td>${origem(e)}</td>${isAdmin()?`<td>${donoTxt(e.id)}</td>`:''}
      <td>${nv?`<button class="sm ghost" data-act="delnovo" data-id="${e.id}" aria-label="Tirar este barco novo">✕</button>`:''}${er&&(e.src==='manual'||e.src==='orc')?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o rating deste barco">${e.src==='orc'?'Limpar rating':'Limpar manual'}</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
-   <div class="row" style="margin-top:12px">${st&&(isAdmin()||canStage(st))?`<button data-act="addentins" title="Para quem pede ao clube organizador para se inscrever, de qualquer clube">+ Novo barco</button>`:''}${pr&&CAP.gas&&CAP.code?'<button data-act="proprat" title="Propõe o rating a partir dos ficheiros ORC guardados no Drive">Propor ratings</button>':''}<button class="pri" data-act="saveents">Gravar inscritos</button></div>
+   <div class="row" style="margin-top:12px">${st&&(isAdmin()||canStage(st))?`<button data-act="addentins" title="Para quem pede ao clube organizador para se inscrever, de qualquer clube">+ Novo barco</button>`:''}${pr&&CAP.gas&&CAP.code?'<button data-act="proprat" title="Propõe o rating a partir dos ficheiros ORC guardados no Drive">Propor ratings</button>':''}${pr&&CAP.gas&&CAP.code&&vcPode(st)?'<button data-act="vercert" title="Compara os barcos com certificado com os ficheiros ORC do Drive">Verificar certificados</button>':''}<button class="pri" data-act="saveents">Gravar inscritos</button></div>
    ${pr&&CAP.gas&&CAP.code?'<div class="row" style="margin-top:8px"><button class="ghost" data-act="mdonos" title="Escreve uma mensagem por e-mail aos donos (e tripulações) dos barcos inscritos nesta etapa">Enviar mensagem aos donos</button></div>':''}
-   ${propRatPanel()}${msgDonosPanel()}
+   ${propRatPanel()}${vcPanel()}${msgDonosPanel()}
    ${''?`<div class="card" style="margin-top:12px"><h3>Importar lista de barcos</h3><p class="note">Cole linhas com colunas separadas por tabulação (copiadas do Excel), por esta ordem: <b>Vela, Barco, Marca, Modelo, Timoneiro, Clube, Ano, CDL</b>. A vela, a marca, o modelo, o timoneiro, o clube, o ano e o CDL podem ficar vazios. Os barcos entram como «ORC Open» e sem rating. Barcos com o mesmo nome (e clube) que já existem são ignorados. Depois carregue em «Gravar inscritos».</p><textarea id="impCruTxt" rows="8" style="width:100%"></textarea><label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="impCruPres"> Inscrever também em ${st?esc(st.name):'—'}</label><div class="row" style="margin-top:8px"><button class="pri" data-act="impcrurun">Importar</button><button class="ghost" data-act="impcru">Fechar</button></div></div>`:''}`;
 }
 
@@ -3895,7 +3947,7 @@ document.addEventListener('click', async ev=>{
   if(a==='impcru'){ readEntryInputs(); lerPresCru(); V.impCru=!V.impCru; render(); return; }
   if(a==='impcrurun'){ readEntryInputs(); lerPresCru(); const tx=document.getElementById('impCruTxt').value, pe=document.getElementById('impCruPres'), pr=!!(pe&&pe.checked); V.impCru=false; V.msg=['warn',importarCru(tx,pr)]; render(); return; }
   if(a==='ratsis'){ readEntryInputs(); lerPresCru(); const e=entryById(V.cls,t.dataset.id); if(e){ if(e.fonte&&e.fonte.t==='proprio') e.open=true; delete e.tot; delete e.tod; delete e.src; delete e.fonte; } render(); return; }
-  if(a==='proprat'){ readEntryInputs(); lerPresCru(); await propRatPedir(); return; }
+  if(a==='proprat'){ readEntryInputs(); lerPresCru(); V.verCert=null; await propRatPedir(); return; }
   if(a==='bcnovo'){ V.msg=null; BC.err=''; BC.f=bcNovoF(null); render(); return; }
   if(a==='bcedit'){ V.msg=null; BC.err=''; const b=(BC.list||[]).find(x=>x.e.id===t.dataset.id); if(b){ BC.f=bcNovoF(b); render(); } return; }
   if(a==='bccancel'){ BC.f=null; BC.err=''; render(); return; }
@@ -3918,6 +3970,9 @@ document.addEventListener('click', async ev=>{
   if(a==='bcdel'){ askConfirm('Deixar de ter este barco na sua conta? O barco continua na lista de inscritos e nas etapas, mas deixa de estar ligado a si e a tripulação que indicou é apagada. Pode voltar a associá-lo mais tarde.',async()=>{ V.msg=null; BC.err=''; try{ const r=JSON.parse(await gasCall('barcoApagar',CAP.code,t.dataset.id)); if(r.ok){ BC.list=null; V.msg=['ok','O barco deixou de estar na sua conta (continua na lista de inscritos).']; if(!DIRTY) await recarregarEstado(); } else BC.err=BC_ERROS[r.code]||('Erro do servidor ('+(r.code||'?')+').'); }catch(e){ BC.err='Não foi possível falar com o servidor.'; } if(BC.list===null) bcCarregar(); else render(); }); return; }
   if(a==='propeq'){ await propRatEquiv(t.dataset.id); return; }
   if(a==='proprat0'){ V.propRat=null; render(); return; }
+  if(a==='vercert'){ readEntryInputs(); lerPresCru(); await vcPedir(); return; }
+  if(a==='vercert0'){ V.verCert=null; render(); return; }
+  if(a==='vercertum'){ vcAplicar(t.dataset.id); return; }
   if(a==='mdonos'){ V.msgDonos=V.msgDonos||{assunto:'',texto:'',soPend:false}; render(); return; }
   if(a==='mdonos0'){ V.msgDonos=null; render(); return; }
   if(a==='mdonosok'){ await msgDonosEnviar(); return; }
