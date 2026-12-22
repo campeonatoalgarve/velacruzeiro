@@ -3193,18 +3193,20 @@ function rkEtapasCard(){
 function rkProvaCard(){
   if(isAdmin()) return '';
   const N=V.rkp||(V.rkp=novaVazia()), minhas=S.stages.filter(st=>st.prova&&ehOrg(st,V.club)); /* o 2.º clube altera; só o criador apaga */
+  const soAlt=!!CAP.provas&&!N.edit; /* gestor só de algumas provas: altera as suas, não cria novas (o servidor também recusa) */
+  if(soAlt&&!minhas.length) return '';
   const inp=(f,lab,ph='')=>`<label class="f">${lab}<input data-rkp="${f}" value="${esc(N[f]||'')}" placeholder="${ph}"></label>`;
   const opt=(v,t,sel)=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`;
   const daEpoca=clsCampeonato().some(c=>c.id===N.sel);
-  return `<div class="card" style="margin-top:14px"><h2>${N.edit?'Alterar prova':'Nova prova do clube'}</h2>
+  return `<div class="card" style="margin-top:14px"><h2>${N.edit?'Alterar prova':soAlt?'As suas provas':'Nova prova do clube'}</h2>
    ${minhas.length?`<ul class="log">${minhas.map(st=>`<li><b>${esc(st.name)}</b> · ${esc(st.dates||'datas a definir')} · ${esc(orgTxt(st))} <button class="sm ghost" data-act="rkped" data-st="${esc(st.id)}">Alterar</button>${temDados(st)||st.criador!==V.club?'':` <button class="sm ghost" data-act="rkpdel" data-st="${esc(st.id)}">Apagar</button>`}</li>`).join('')}</ul>`:''}
-   <div class="grid2">${inp('name','Nome','ex.: Travessia da Baía')}${inp('dates','Datas','ex.: 25 e 26 set 2027')}${inp('code','Código curto','ex.: TRV')}
+   ${soAlt?'</div>':`<div class="grid2">${inp('name','Nome','ex.: Travessia da Baía')}${inp('dates','Datas','ex.: 25 e 26 set 2027')}${inp('code','Código curto','ex.: TRV')}
    ${N.edit&&stage(N.edit).criador!==V.club?'':`<label class="f">2.º clube organizador (opcional)<select data-rkp="club2">${opt('','— nenhum —',N.club2)}${orgCodes().filter(c=>c!==V.club&&c!=='ARVS').map(c=>opt(c,c,N.club2)).join('')}</select></label>`}</div>
    ${MOD==='cru'?'<p class="note" style="margin-top:10px">Classe ORC: os barcos inscritos e os subgrupos (Sportboat, Clássicos, CDL) são calculados como no Campeonato.</p>':`<h3>Classes</h3>${N.classes.length?`<ul class="log">${N.classes.map((k,i)=>`<li><b>${esc(k.name)}</b> · ${k.epoca?'inscritos da época':'lista de inscritos própria'} <button class="sm ghost" data-act="rkprm" data-i="${i}">Retirar</button></li>`).join('')}</ul>`:'<p class="mute">Ainda nenhuma. Acrescente uma a uma.</p>'}
    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f">Classe<select data-rkp="sel">${opt('','— escolher —',N.sel)}<optgroup label="Do campeonato">${clsCampeonato().map(c=>opt(c.id,c.name,N.sel)).join('')}</optgroup><optgroup label="Outras (monotipia)">${CLASSES_PROVA.map(n=>opt('n:'+n,n,N.sel)).join('')}${opt('outra','Outra classe…',N.sel)}</optgroup></select></label>
    ${N.sel==='outra'?inp('outra','Nome da classe'):''}${daEpoca?`<label class="f">Inscritos<select data-rkp="lista">${opt('epoca','Os da época',N.lista)}${opt('nova','Lista nova',N.lista)}</select></label>`:''}
    <button data-act="rkpadd">+ Acrescentar classe</button></div>`}
-   <div class="row" style="margin-top:14px"><button class="pri" data-act="rkpgravar">${N.edit?'Gravar prova':'Criar prova'}</button>${N.edit?'<button class="ghost" data-act="rkpcancel">Cancelar</button>':''}</div></div>`;
+   <div class="row" style="margin-top:14px"><button class="pri" data-act="rkpgravar">${N.edit?'Gravar prova':'Criar prova'}</button>${N.edit?'<button class="ghost" data-act="rkpcancel">Cancelar</button>':''}</div></div>`}`;
 }
 function secRankings(){
   const L=rkLista();
@@ -3372,6 +3374,12 @@ function merge3(b,l,r){
     const out=(r||[]).filter(x=>!rem.has(String(x))); (l||[]).forEach(x=>{ if(!bs.has(String(x))&&!out.some(y=>String(y)===String(x))) out.push(x); }); return out; }
   return l; }
 const semPrivados=function(k,v){ return k==='_nasc'||k==='nasc'||(k==='history'&&this===S)?undefined:v; };
+/* Cruzeiros: junta à mensagem «Gravado» quantos avisos de inscrição seguiram por e-mail e que barcos ficaram sem aviso */
+function avisosMsg(a){ if(!a||!V.msg) return; let t=V.msg[1];
+  if(a.env) t+=` Avisos por e-mail enviados: ${a.env}.`;
+  if(a.nf){ const f=a.falta||[]; t+=` ${a.nf===1?'1 pessoa ficou':a.nf+' pessoas ficaram'} sem aviso (limite diário de e-mails ou erro no envio). Barcos: ${f.slice(0,15).join(', ')}${f.length>15?` e mais ${f.length-15}`:''}.`; }
+  else if(a.erro) t+=' Não foi possível enviar os avisos por e-mail aos barcos.';
+  V.msg=[a.nf||a.erro?'warn':V.msg[0],t]; }
 async function saveGas(){
   { let fi=[]; try{ fi=idadeNovas(JSON.parse(BASE_TXT||'{}'),S); }catch(e){} if(fi.length){ V.msg=['err',idadeMsg(fi)]; render(); return false; } }
   V.msg=['warn','A gravar…']; render();
@@ -3379,7 +3387,7 @@ async function saveGas(){
     for(let tent=0; tent<4; tent++){
       const txt=JSON.stringify(juntarMod(JSON.parse(JSON.stringify(S,semPrivados))));
       const r=JSON.parse(await gasCall('guardarEstado', txt, S.rev||0, CAP.code||'', MOD));
-      if(r.ok){ S.rev=r.rev; DIRTY=false; BASE_TXT=JSON.stringify(Object.assign(JSON.parse(txt),{rev:r.rev})); V.msg=['ok','Gravado. Já está visível na página pública.']; if(r.otw){ await recarregarEstado(); V.msg=['ok','Gravado. As penalizações na água foram aplicadas a esta classificação.']; } render(); agendarPdfs(); return true; }
+      if(r.ok){ S.rev=r.rev; DIRTY=false; BASE_TXT=JSON.stringify(Object.assign(JSON.parse(txt),{rev:r.rev})); V.msg=['ok','Gravado. Já está visível na página pública.']; if(r.otw){ await recarregarEstado(); V.msg=['ok','Gravado. As penalizações na água foram aplicadas a esta classificação.']; } avisosMsg(r.avisos); render(); agendarPdfs(); return true; }
       if(r.code==='busy'){ await new Promise(ok=>setTimeout(ok,1500+tent*1500)); continue; }
       if(r.code==='idade'){ V.msg=['err',idadeMsg(r.nomes||[])]; render(); return false; }
       if(r.code!=='conflict'){ V.msg=['err', r.code==='denied'?'A sessão expirou ou não tem permissão. Saia e entre outra vez.':r.code==='modal'?'Esta conta só pode alterar a outra modalidade: nada foi gravado.':'Não foi possível gravar ('+r.code+').']; render(); return false; }

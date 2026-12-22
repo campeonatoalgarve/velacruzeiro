@@ -170,7 +170,7 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261221i';
+  var VERSAO = '20261222a';
   var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
   var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = appUrl; document.head.appendChild(pl);
   /* Pedido ao servidor do Google com "pedidos de reserva": alguns pedidos ficam pendurados do lado
