@@ -3342,7 +3342,7 @@ function gasCall(fn,...args){ const p=gasCall0(fn,...args);
 function gasCall0(fn,...args){
   if(window.GAS&&GAS.api){
     const leitura=GAS_LEITURAS.includes(fn)||(fn==='rascunho'&&args.length<3);
-    if(!leitura) return gasCallT(fn==='lerFoto'?75000:60000,fn,...args);
+    if(!leitura) return gasCallT(fn==='lerFoto'?75000:fn==='guardarEstado'&&MOD==='cru'?150000:60000,fn,...args);
     // leituras: 15 s de limite e até 3 tentativas
     const tentar=n=>gasCallT(15000,fn,...args).catch(e=>{ if(e&&e.code==='tempo'&&n<2) return tentar(n+1); throw e; });
     return tentar(0); }
@@ -3375,19 +3375,38 @@ function merge3(b,l,r){
   return l; }
 const semPrivados=function(k,v){ return k==='_nasc'||k==='nasc'||(k==='history'&&this===S)?undefined:v; };
 /* Cruzeiros: junta à mensagem «Gravado» quantos avisos de inscrição seguiram por e-mail e que barcos ficaram sem aviso */
-function avisosMsg(a){ if(!a||!V.msg) return; let t=V.msg[1];
+function avisosMsg(a,sem){ if(sem&&!(a&&a.sem)&&V.msg){ V.msg=['warn',V.msg[1]+' Atenção: o servidor ainda não tem a opção de gravar sem avisar (falta fazer «Implementar»); os e-mails podem ter seguido.']; }
+  if(!a||!V.msg) return; let t=V.msg[1];
+  if(a.sem) t+=' Não foram enviados avisos por e-mail.';
   if(a.env) t+=` Avisos por e-mail enviados: ${a.env}.`;
   if(a.nf){ const f=a.falta||[]; t+=` ${a.nf===1?'1 pessoa ficou':a.nf+' pessoas ficaram'} sem aviso (limite diário de e-mails ou erro no envio). Barcos: ${f.slice(0,15).join(', ')}${f.length>15?` e mais ${f.length-15}`:''}.`; }
   else if(a.erro) t+=' Não foi possível enviar os avisos por e-mail aos barcos.';
   V.msg=[a.nf||a.erro?'warn':V.msg[0],t]; }
-async function saveGas(){
+/* Barcos inscritos ou retirados de etapas que ainda não estão gravados (são esses que dão e-mails) */
+function inscMud(){ const r={ins:new Set(),ret:new Set()}; if(MOD!=='cru') return r;
+  let B={}; try{ B=JSON.parse(BASE_TXT||'{}').present||{}; }catch(e){}
+  const ha=new Set((S.entries[CLS_ORC]||[]).map(e=>e.id));
+  S.stages.filter(st=>st.mod==='cru').forEach(st=>{ const a=B[st.id]||{}, d=(S.present||{})[st.id]||{};
+    ha.forEach(id=>{ if(d[id]&&!a[id]) r.ins.add(id); else if(a[id]&&!d[id]) r.ret.add(id); }); });
+  return r; }
+/* Antes de gravar inscrições: 'sim' (grava e avisa), 'sem' (grava sem e-mails) ou 'nao' (cancela) */
+function perguntaAvisos(){ const m=inscMud(), nb=n=>n===1?'1 barco':n+' barcos'; if(!m.ins.size&&!m.ret.size) return Promise.resolve('sim');
+  const todos=[...new Set([...m.ins,...m.ret])], D=isAdmin()&&DN.m&&!DN.m.err?DN.m:null; /* a ARVS sabe que barcos têm conta */
+  const conta=D?todos.filter(id=>D[id]).length:null; if(conta===0) return Promise.resolve('sim');
+  const oq=[m.ins.size?`inscrever ${nb(m.ins.size)}`:'',m.ret.size?`retirar ${nb(m.ret.size)}`:''].filter(Boolean).join(' e ');
+  const quem=conta===null?'Os donos com conta na página e os tripulantes com e-mail recebem um aviso.':`${conta===1?'1 tem':conta+' têm'} conta na página: o dono e os tripulantes com e-mail recebem um aviso.`;
+  return new Promise(ok=>{ closeDlg(); const d=document.createElement('div'); d.className='dlg'; d.id='dlg';
+    d.innerHTML=`<div class="card" role="dialog" aria-modal="true" aria-label="Avisos por e-mail"><h3>Avisar por e-mail?</h3><p>${esc(`Vai ${oq}. ${quem}`)}</p><div class="row" style="flex-wrap:wrap"><button class="pri" data-av="sim">Gravar e avisar</button><button data-av="sem">Gravar sem avisar</button><button class="ghost" data-av="nao">Cancelar</button></div></div>`;
+    d.addEventListener('click',ev=>{ const b=ev.target.closest('[data-av]'); if(!b) return; ev.stopPropagation(); d.remove(); ok(b.dataset.av); });
+    document.body.append(d); d.querySelector('[data-av="sim"]').focus(); }); }
+async function saveGas(semMail){
   { let fi=[]; try{ fi=idadeNovas(JSON.parse(BASE_TXT||'{}'),S); }catch(e){} if(fi.length){ V.msg=['err',idadeMsg(fi)]; render(); return false; } }
   V.msg=['warn','A gravar…']; render();
   try{
     for(let tent=0; tent<4; tent++){
       const txt=JSON.stringify(juntarMod(JSON.parse(JSON.stringify(S,semPrivados))));
-      const r=JSON.parse(await gasCall('guardarEstado', txt, S.rev||0, CAP.code||'', MOD));
-      if(r.ok){ S.rev=r.rev; DIRTY=false; BASE_TXT=JSON.stringify(Object.assign(JSON.parse(txt),{rev:r.rev})); V.msg=['ok','Gravado. Já está visível na página pública.']; if(r.otw){ await recarregarEstado(); V.msg=['ok','Gravado. As penalizações na água foram aplicadas a esta classificação.']; } avisosMsg(r.avisos); render(); agendarPdfs(); return true; }
+      const r=JSON.parse(await gasCall('guardarEstado', txt, S.rev||0, CAP.code||'', MOD, semMail?1:0));
+      if(r.ok){ S.rev=r.rev; DIRTY=false; BASE_TXT=JSON.stringify(Object.assign(JSON.parse(txt),{rev:r.rev})); V.msg=['ok','Gravado. Já está visível na página pública.']; if(r.otw){ await recarregarEstado(); V.msg=['ok','Gravado. As penalizações na água foram aplicadas a esta classificação.']; } avisosMsg(r.avisos,semMail); render(); agendarPdfs(); return true; }
       if(r.code==='busy'){ await new Promise(ok=>setTimeout(ok,1500+tent*1500)); continue; }
       if(r.code==='idade'){ V.msg=['err',idadeMsg(r.nomes||[])]; render(); return false; }
       if(r.code!=='conflict'){ V.msg=['err', r.code==='denied'?'A sessão expirou ou não tem permissão. Saia e entre outra vez.':r.code==='modal'?'Esta conta só pode alterar a outra modalidade: nada foi gravado.':'Não foi possível gravar ('+r.code+').']; render(); return false; }
@@ -3402,7 +3421,8 @@ async function saveGas(){
     V.msg=['err','Várias pessoas estão a gravar ao mesmo tempo. Espere uns segundos e carregue outra vez em gravar.']; render(); return false;
   }catch(e){ V.msg=['err','Não foi possível gravar: '+String(e&&e.message||e)]; render(); return false; } }
 async function save(logTxt){
-  if(CAP.gas){ if(logTxt){ S.log=(S.log||[]).concat([{at:nowTxt(),txt:logTxt}]).slice(-40); } S.updated=new Date().toISOString(); return saveGas(); }
+  if(CAP.gas){ const av=await perguntaAvisos(); if(av==='nao'){ V.msg=['warn','Nada foi gravado: as alterações continuam nesta página, por gravar.']; render(); return false; }
+    if(logTxt){ S.log=(S.log||[]).concat([{at:nowTxt(),txt:logTxt}]).slice(-40); } S.updated=new Date().toISOString(); return saveGas(av==='sem'); }
   if(!CAP.artifact){ V.msg=['err','Gravar não está disponível nesta vista.']; render(); return false; }
   if(logTxt){ S.log=(S.log||[]).concat([{at:nowTxt(),txt:logTxt}]).slice(-40); }
   S.updated=new Date().toISOString();
