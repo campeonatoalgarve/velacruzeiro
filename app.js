@@ -111,9 +111,10 @@ function usaCls(list){ if(list.length&&!list.some(c=>c.id===V.cls)){ V.cls=list[
 /* ---------- motor de pontuação (Apêndice A — validado contra os ficheiros Sailwave 2025/26) ---------- */
 const PEN_RACE=new Set(['DNF','DNS','OCS','UFD','BFD','DSQ','RET','DNE','DGM']), FIN_CODES=new Set(['SCP','ZFP']), NO_DISC=new Set(['DNE','DGM']);
 function discardsFor(list,n){ if(!n||!list||!list.length) return 0; return list[Math.min(n,list.length)-1]||0; }
-/* SCP/ZFP (regra 44.3): soma ao lugar a % indicada (por defeito 20%) dos barcos inscritos, arredondada (0,5 para cima); nunca pior que DNF */
+/* SCP/ZFP (RRV 2025-2028, 44.3(c)): soma aos pontos a % indicada (por defeito 20%) da pontuação de DNF, arredondada à décima (0,05 para cima); nunca pior que DNF */
 const scpPct = x => { const v=parseFloat(String(x?.pct??'').replace(',','.')); return x?.code==='SCP'&&v>0&&v<=100?v:20; };
-const penPlaces = (x,n) => Math.floor(scpPct(x)/100*n+0.5);
+const dec1 = v => Math.floor(v*10+0.5+1e-9)/10;
+const penPontos = (x,dnf) => dec1(scpPct(x)/100*dnf);
 function scoreSeries(entries,races,discList,porEtapa=false){
   const N=entries.length, ids=new Set(entries), T={}, redress=[];
   entries.forEach(e=>T[e]={id:e,pts:[],codes:[]});
@@ -128,7 +129,7 @@ function scoreSeries(entries,races,discList,porEtapa=false){
     const got={}; let place=0,i=0; const fin=res.filter(x=>!x.code||FIN_CODES.has(x.code));
     while(i<fin.length){ let j=i+1; while(j<fin.length&&fin[j].tie) j++;
       const avg=(place+1+place+(j-i))/2;
-      for(let k=i;k<j;k++){ const x=fin[k]; if(got[x.e]) continue; got[x.e]={p:FIN_CODES.has(x.code)?Math.min(avg+penPlaces(x,P?boats:N),boats+1):avg,c:x.code||''}; }
+      for(let k=i;k<j;k++){ const x=fin[k]; if(got[x.e]) continue; got[x.e]={p:FIN_CODES.has(x.code)?Math.min(dec1(avg+penPontos(x,boats+1)),boats+1):avg,c:x.code||''}; }
       place+=j-i; i=j; }
     for(const x of res){ if(got[x.e]) continue;
       if(x.code==='DNC') got[x.e]=P?{p:boats+1,c:'DNF'}:{p:N+1,c:'DNC'};
@@ -1464,9 +1465,9 @@ async function blwTexto(clsId,stId,par){
   // lugares de chegada (como o motor: por ordem, empates com a mesma posição; SCP/ZFP contam o lugar)
   const ids=new Set(T.rows.map(r=>r.id)), chegada=T.races.map(r=>{ const m={}; let place=0; const fin=(r.results||[]).filter(x=>ids.has(x.e)&&(!x.code||x.code==='SCP'||x.code==='ZFP'));
     fin.forEach((x,i)=>{ if(!(x.tie&&i)) place=i+1; if(!(x.e in m)) m[x.e]=place; }); return m; });
-  // SCP/ZFP: passam como penalização fixa em lugares (código SCP5 = +5 lugares), já calculada pela página com os barcos da etapa;
+  // SCP/ZFP: passam como penalização fixa em pontos (código SCP2_4 = +2,4 pontos), já calculada pela página com os barcos da etapa;
   // no ranking o Sailwave usaria os atletas de todas as etapas e daria outro número.
-  const pens=new Set();
+  const pens=new Map();
   const comps=[], res=[];
   T.rows.forEach((t,i)=>{ const e=ent(t.id), cid=String(i+1), cats=entCats(clsId,e,yr);
     comps.push(swl('comptotal',swn(t.total),cid), swl('compnett',swn(t.nett),cid), swl('comprank',t.rank,cid), swl('compsailno',sailAt(e,stId),cid));
@@ -1474,7 +1475,7 @@ async function blwTexto(clsId,stId,par){
     comps.push(swl('compclub',e.club,cid)); if(cats.length) comps.push(swl('compdivision',cats.join(' / '),cid));
     comps.push(swl('compexclude','0',cid), swl('compalias','0',cid), swl('compmedicalflag','0',cid), swl('comphelmname',e.name,cid), swl('comphigh','0',cid));
     T.races.forEach((r,k)=>{ const rid=String(k+1), p=t.pts[k], cd=t.codes[k]||'', rp=T.rows.filter(o=>o.pts[k]<p-1e-9).length+1, ch=chegada[k][t.id];
-      let code=cd; if((cd==='SCP'||cd==='ZFP')&&ch){ const pen=Math.max(0,Math.round(p-ch)); code=cd+pen; pens.add(code); }
+      let code=cd; if((cd==='SCP'||cd==='ZFP')&&ch){ const pen=Math.max(0,Math.round((p-ch)*10)/10); code=cd+String(pen).replace('.','_'); pens.set(code,pen); }
       if(code) res.push(swl('rcod',code,cid,rid));
       res.push(swl('rpts',swn(p),cid,rid), swl('rpos',rp,cid,rid), swl('rdisc',t.disc[k]?'1':'0',cid,rid));
       if(ch&&(!cd||cd==='SCP'||cd==='ZFP')) res.push(swl('rrecpos',ch,cid,rid));
@@ -1483,8 +1484,8 @@ async function blwTexto(clsId,stId,par){
   const subs={serevent:ev, servenue:c.name, sertitle:tit, scrdiscardlist:(stId?S.rules.etapa:S.rules.ranking).join(',')};
   const head=[]; (await swModelo()).split(/\r?\n/).forEach(l=>{ if(!l.trim()) return; const m=l.match(/^"([^"]*)","([^"]*)","([^"]*)","([^"]*)"$/);
     if(m&&m[1] in subs) head.push(swl(m[1],subs[m[1]],m[3],m[4])); else head.push(l);
-    if(m&&m[1]==='scrcode'&&/^DPI1\|/.test(m[2])) [...pens].sort().forEach(cd=>{ const n=cd.replace(/^\D+/,''), z=/^ZFP/.test(cd);
-      head.push(swl('scrcode',m[2].replace(/^DPI1\|[^|]*\|[^|]*\|/,`${cd}|Fixed penalty|${n}|`).replace(/\|[^|]*$/,`|${z?'20% penalty under rule 30.2':'Scoring penalty under rule 44.3'} (+${n} lugares)`),m[3],m[4])); }); });
+    if(m&&m[1]==='scrcode'&&/^DPI1\|/.test(m[2])) [...pens.keys()].sort().forEach(cd=>{ const n=pens.get(cd), z=/^ZFP/.test(cd);
+      head.push(swl('scrcode',m[2].replace(/^DPI1\|[^|]*\|[^|]*\|/,`${cd}|Fixed penalty|${n}|`).replace(/\|[^|]*$/,`|${z?'20% penalty under rule 30.2':'Scoring penalty under rule 44.3'} (+${n} pontos)`),m[3],m[4])); }); });
   const nome=(stId?`${nomeEtapa(st)} ${c.name}`.replace(' · ',' '):`${par?'Ranking PAR':'Ranking'} ${S.season} ${c.name}`).replace(/[\\/:*?"<>|]+/g,'-')+'.blw';
   return {nome, txt:[...head,...comps,...races,...res].join('\r\n')+'\r\n'}; }
 /* Histórico → Sailwave: os pontos de cada regata ficam fixos (como foram publicados); códigos passam a «pontos à mão». */
