@@ -2652,6 +2652,54 @@ function vcPanel(){
   return cab+`<p class="note">${res} Compara o ToT, o ToD, o CDL e a divisão Sportboat dos barcos com certificado inscritos nesta etapa com os ficheiros ORC (${fx||'Drive'}). Os certificados novos são atualizados e gravados logo, e valem a partir do dia da emissão. Os casos com dúvidas ficam com o botão «Aplicar»; depois carregue em «Gravar inscritos». As regatas anteriores à emissão não mudam.</p>
    ${P.lst.length?`<div class="scroll"><table class="prtab"><thead><tr><th>Barco</th><th>Diferenças</th><th>Aplicar</th></tr></thead><tbody>${lin}</tbody></table></div>`:''}`+fim;
 }
+/* ---------- Atualizar os ficheiros ORC do Drive (só ARVS) ----------
+   A ORC não aceita pedidos do servidor: a pessoa descarrega os ficheiros no navegador e escolhe-os aqui.
+   A página converte para o formato do Drive e agrupa por ano da emissão e zona; o servidor (ratOrc) diz o que muda e só depois grava. */
+const OF={on:false,busy:'',err:'',g:null,lidos:[]};
+const OF_ERROS={ denied:'Sem permissão (só a ARVS).', semPasta:'O servidor não encontra a pasta «ORC» no Drive.', invalido:'há demasiados barcos com dados em falta ou estranhos. Nada foi gravado.', fichDrive:'o ficheiro que está no Drive não se consegue ler. Nada foi gravado.', conflito:'o ficheiro do Drive mudou entretanto. Escolha os ficheiros outra vez.', busy:'o servidor está ocupado. Tente daqui a um minuto.', grande:'o ficheiro fica demasiado grande para o Drive.', fn:'o servidor ainda não tem esta função: é preciso implementar o Código.gs.', erro:'pedido inválido.' };
+const ofUrl=p=>'https://data.orc.org/public/WPub.dll?action=DownRMS&CountryId='+p+'&ext=json';
+function ofRender(){ readEntryInputs(); lerPresCru(); render(); }
+function ofLinha(b){ const t=x=>x==null?null:String(x).trim(), n=x=>typeof x==='number'&&isFinite(x)?x:null, tri=(p,l)=>['Low','Medium','High'].map(k=>n(b[p+'_'+l+'_'+k]));
+  return { nat:t(b.NatAuth), sail:t(b.SailNo), sailkey:String(b.SailNo||'').toUpperCase().replace(/[^A-Z0-9]/g,''), name:t(b.YachtName), type:t(b.Class), builder:t(b.Builder), designer:t(b.Designer), year:n(b.Age_Year), club:t(b.Club), fam:t(b.Family), div:t(b.Division), issued:t(b.IssueDate), ref:t(b.RefNo),
+    loa:n(b.LOA), beam:n(b.MB), draft:n(b.Draft), dspl:n(b.Dspl_Sailing), crew:n(b.CrewWT), main:n(b.Area_Main), jib:n(b.Area_Jib), sym:n(b.Area_Sym), asym:n(b.Area_Asym), gph:n(b.GPH), osn:n(b.OSN), aphd:n(b.APHD), apht:n(b.APHT),
+    tmf_off:n(b.TMF_Offshore), tmf_in:n(b.TMF_Inshore), ilcwa:n(b.ILCWA), tn_off:tri('TN','Offshore'), tnd_off:tri('TND','Offshore'), tn_in:tri('TN','Inshore'), tnd_in:tri('TND','Inshore'), cdl:n(b.CDL), ctype:t(b.C_Type) }; }
+function ofConverte(txt){ let d; try{ d=JSON.parse(String(txt).replace(/^\uFEFF/,'')); }catch(e){ return {err:'não é um ficheiro JSON (pode ter ficado incompleto ao descarregar)'}; }
+  const l=d&&Array.isArray(d.rms)?d.rms:null; if(!l) return {err:'não é um ficheiro de certificados da ORC'}; if(!l.length) return {err:'não traz nenhum barco'};
+  if(!l.some(b=>b&&b.APHD&&b.IssueDate)) return {err:'não traz os ratings (APHD e APHT)'};
+  return {l:l.filter(b=>b&&typeof b==='object').map(ofLinha)}; }
+function ofAgrupa(linhas){ const g={}, ref=new Set(); linhas.forEach(r=>{ if(r.ref){ if(ref.has(r.ref)) return; ref.add(r.ref); } const a=+String(r.issued||'').slice(0,4); if(!(a>=2026)) return; const z=r.nat==='POR'||r.nat==='ESP'?r.nat:'MUNDO', k=a+z; (g[k]=g[k]||{ano:a,zona:z,l:[]}).l.push(r); });
+  const o=['POR','ESP','MUNDO']; return Object.values(g).sort((a,b)=>b.ano-a.ano||o.indexOf(a.zona)-o.indexOf(b.zona)); }
+const ofErro=r=>r.code==='poucos'?`o ficheiro traz só ${r.vem} barcos de ${r.pais} e no Drive há ${r.ha}. Parece incompleto; não foi aceite.`:OF_ERROS[r.code]||('erro do servidor ('+(r.msg||r.code||'?')+').');
+async function ofPede(x,gravar){ try{ return JSON.parse(await gasCall('ratOrc',CAP.code||'',x.ano,x.zona,JSON.stringify(x.l),gravar?1:0,x.r?x.r.marca:0)); }
+  catch(e){ return {ok:false,code:'rede',msg:e&&e.code==='tempo'?'demorou demasiado a responder; escolha os ficheiros outra vez para ver como ficou':String(e&&e.message||e)}; } }
+async function ofFicheiros(fs){ if(OF.busy||!fs.length) return; OF.err=''; OF.g=null; OF.lidos=[]; OF.busy='A ler os ficheiros…'; ofRender(); let todas=[];
+  for(const f of fs){ let r; try{ r=ofConverte(await f.text()); }catch(e){ r={err:'não se conseguiu ler'}; } OF.lidos.push({nome:f.name,n:r.l?r.l.length:0,err:r.err||''}); if(r.l) todas=todas.concat(r.l); }
+  const g=ofAgrupa(todas); if(!g.length){ OF.busy=''; OF.err=todas.length?'Estes ficheiros não têm certificados de 2026 ou posteriores.':''; ofRender(); return; }
+  for(const x of g){ OF.busy=`A comparar ${x.zona} ${x.ano} com o Drive…`; ofRender(); x.r=await ofPede(x,false); x.on=!!(x.r.ok&&(x.r.novos||x.r.mudou)&&!x.r.anoNovo); }
+  OF.g=g; OF.busy=''; ofRender(); }
+async function ofGravar(){ if(OF.busy||!OF.g) return; const l=OF.g.filter(x=>x.on&&x.r.ok&&!x.feito); if(!l.length) return;
+  for(const x of l){ OF.busy=`A gravar ${x.zona} ${x.ano} no Drive…`; ofRender(); const r=await ofPede(x,true); if(r.ok) x.feito=true; else { x.r=r; x.on=false; } }
+  OF.busy=''; V.propRat=null; V.verCert=null; ofRender(); }
+function ofPanel(){ if(!OF.on||!isAdmin()) return '';
+  const cab='<div class="card" style="margin-top:12px"><h3>Atualizar ficheiros ORC</h3>', fim='<button class="ghost" data-act="orcf0">Fechar</button>';
+  if(OF.busy) return cab+`<p class="note" role="status">${esc(OF.busy)}</p></div>`;
+  const lk=(p,t)=>`<a href="${esc(ofUrl(p))}" target="_blank" rel="noopener noreferrer">${t}</a>`, nomes=(t,l,n)=>l&&l.length?`<details class="mute pw"><summary>${t}</summary>${l.map(q=>`<div>${esc(q)}</div>`).join('')}${n>l.length?`<div>… e mais ${n-l.length}</div>`:''}</details>`:'';
+  const lin=(OF.g||[]).map((x,i)=>{ const r=x.r, t=`<b>${x.zona==='POR'?'Portugal':x.zona==='ESP'?'Espanha':'Outros países'} ${x.ano}</b>`;
+    if(!r.ok) return `<tr><td></td><td>${t}</td><td colspan="3">⚠ Não gravado: ${esc(ofErro(r))}</td></tr>`;
+    const ha=r.novos||r.mudou, est=x.feito?'<span class="badge b-conf">Gravado</span>':!ha?'Em dia':'';
+    return `<tr><td>${x.feito||!ha?'':`<input type="checkbox" data-orcg="${i}" ${x.on?'checked':''} aria-label="Gravar ${esc(x.zona+' '+x.ano)}">`}</td><td>${t} ${est}<div class="mute pw">${r.fica} certificados no total${r.mantidos?`; ${r.mantidos} já não vêm na lista e mantêm-se`:''}${r.antigos?`; ${r.antigos} no Drive são mais recentes e ficam`:''}${r.maus?`; ${r.maus} sem dados completos, ignorados`:''}</div>
+      ${r.anoNovo&&!x.feito?`<div class="msg warn">Ano novo: ao gravar, ${x.ano} passa a ser o ano em curso. Os barcos que só têm certificado de ${r.anoAtual} passam a aparecer como «antigo». Marque só quando quiser mudar de ano.</div>`:''}</td><td>${r.novos}${nomes('ver',r.nNovos,r.novos)}</td><td>${r.mudou}${nomes('ver',r.nMudou,r.mudou)}</td><td>${r.iguais}</td></tr>`; }).join('');
+  const porG=(OF.g||[]).some(x=>x.r.ok&&!x.feito&&(x.r.novos||x.r.mudou)), feitos=(OF.g||[]).some(x=>x.feito);
+  return cab+`<p class="note"><b>1.</b> Descarregue as listas no site da ORC: ${lk('POR','Portugal')} · ${lk('ESP','Espanha')}. Se abrir uma página com texto em vez de descarregar, guarde-a com Ctrl+S. <b>2.</b> Escolha aqui os ficheiros, um ou vários. Também aceita os de outros países. Vê primeiro o que muda; nada é gravado sem confirmar.</p>
+   <label class="fld" data-orcdrop="1" style="border:2px dashed var(--line,#c5ced8);border-radius:10px;padding:14px"><span>Ficheiros da ORC (.json): escolha ou arraste para aqui</span><input type="file" data-orcfich="1" accept=".json,application/json" multiple></label>
+   ${OF.err?`<div class="msg warn">${esc(OF.err)}</div>`:''}${OF.lidos.filter(f=>f.err).map(f=>`<div class="msg warn"><b>${esc(f.nome)}</b> ${esc(f.err)}.</div>`).join('')}
+   ${lin?`<div class="scroll"><table><thead><tr><th>Gravar</th><th>Lista</th><th>Novos</th><th>Atualizados</th><th>Iguais</th></tr></thead><tbody>${lin}</tbody></table></div>`:''}
+   ${feitos?'<div class="msg ok">Ficheiros atualizados no Drive. Os ratings dos barcos ainda não mudaram: em cada etapa use «Verificar certificados válidos».</div>':''}
+   <div class="row" style="margin-top:8px">${porG?`<button class="pri" data-act="orcfok" ${OF.g.some(x=>x.on&&!x.feito)?'':'disabled'}>Gravar no Drive</button>`:''}${fim}</div></div>`; }
+document.addEventListener('change', ev=>{ const t=ev.target; if(!t||!t.dataset) return;
+  if(t.dataset.orcfich) ofFicheiros([...t.files]);
+  else if(t.dataset.orcg&&OF.g){ OF.g[+t.dataset.orcg].on=t.checked; ofRender(); } });
+['dragover','drop'].forEach(k=>document.addEventListener(k, ev=>{ const z=ev.target&&ev.target.closest&&ev.target.closest('[data-orcdrop]'); if(!z) return; ev.preventDefault(); if(k==='drop') ofFicheiros([...ev.dataTransfer.files]); }));
 /* Pedidos de associação de barcos sem dono: a ARVS e a conta do clube do barco aceitam ou recusam. */
 const BP={l:null,busy:false};
 function bpCarregar(){ if(BP.busy||!CAP.code) return; BP.busy=true; gasCall('barPedidos',CAP.code).then(t=>{ const r=JSON.parse(t); BP.l=r.ok?(r.lista||[]):[]; }).catch(()=>{ BP.l=[]; }).finally(()=>{ BP.busy=false; render(); }); }
@@ -2763,9 +2811,9 @@ function secInscritosCru(){
      <td>${rt('tot')}</td><td>${rt('tod')}</td><td>${origem(e)}</td>${isAdmin()?`<td>${donoTxt(e.id)}</td>`:''}
      <td>${nv?`<button class="sm ghost" data-act="delnovo" data-id="${e.id}" aria-label="Tirar este barco novo">✕</button>`:''}${er&&(e.src==='manual'||e.src==='orc')?`<button class="sm ghost" data-act="ratsis" data-id="${e.id}" title="Apaga o rating deste barco">${e.src==='orc'?'Limpar rating':'Limpar manual'}</button>`:''}</td></tr>`; }).join('')}
    </tbody></table></div>
-   <div class="row" style="margin-top:12px">${st&&(isAdmin()||canStage(st))?`<button data-act="addentins" title="Para quem pede ao clube organizador para se inscrever, de qualquer clube">+ Novo barco</button>`:''}${pr&&CAP.gas&&CAP.code?'<button data-act="proprat" title="Propõe o rating a partir dos ficheiros ORC guardados no Drive">Propor ratings</button>':''}${pr&&CAP.gas&&CAP.code&&vcPode(st)?'<button data-act="vercert" title="Compara os barcos com certificado com os ficheiros ORC do Drive">Verificar certificados válidos</button>':''}<button class="pri" data-act="saveents">Gravar inscritos</button></div>
+   <div class="row" style="margin-top:12px">${st&&(isAdmin()||canStage(st))?`<button data-act="addentins" title="Para quem pede ao clube organizador para se inscrever, de qualquer clube">+ Novo barco</button>`:''}${pr&&CAP.gas&&CAP.code?'<button data-act="proprat" title="Propõe o rating a partir dos ficheiros ORC guardados no Drive">Propor ratings</button>':''}${pr&&CAP.gas&&CAP.code&&vcPode(st)?'<button data-act="vercert" title="Compara os barcos com certificado com os ficheiros ORC do Drive">Verificar certificados válidos</button>':''}${isAdmin()&&CAP.gas&&CAP.code?'<button data-act="orcf" title="Atualiza as listas de certificados no Drive com os ficheiros descarregados da ORC">Atualizar ficheiros ORC</button>':''}<button class="pri" data-act="saveents">Gravar inscritos</button></div>
    ${pr&&CAP.gas&&CAP.code?'<div class="row" style="margin-top:8px"><button class="ghost" data-act="mdonos" title="Escreve uma mensagem por e-mail aos donos (e tripulações) dos barcos inscritos nesta etapa">Enviar mensagem aos donos</button></div>':''}
-   ${propRatPanel()}${vcPanel()}${msgDonosPanel()}
+   ${ofPanel()}${propRatPanel()}${vcPanel()}${msgDonosPanel()}
    ${''?`<div class="card" style="margin-top:12px"><h3>Importar lista de barcos</h3><p class="note">Cole linhas com colunas separadas por tabulação (copiadas do Excel), por esta ordem: <b>Vela, Barco, Marca, Modelo, Timoneiro, Clube, Ano, CDL</b>. A vela, a marca, o modelo, o timoneiro, o clube, o ano e o CDL podem ficar vazios. Os barcos entram como «ORC Open» e sem rating. Barcos com o mesmo nome (e clube) que já existem são ignorados. Depois carregue em «Gravar inscritos».</p><textarea id="impCruTxt" rows="8" style="width:100%"></textarea><label class="row" style="gap:6px;margin-top:6px"><input type="checkbox" id="impCruPres"> Inscrever também em ${st?esc(st.name):'—'}</label><div class="row" style="margin-top:8px"><button class="pri" data-act="impcrurun">Importar</button><button class="ghost" data-act="impcru">Fechar</button></div></div>`:''}`;
 }
 
@@ -3447,7 +3495,7 @@ function gasCall(fn,...args){ const p=gasCall0(fn,...args);
 function gasCall0(fn,...args){
   if(window.GAS&&GAS.api){
     const leitura=GAS_LEITURAS.includes(fn)||(fn==='rascunho'&&args.length<3);
-    if(!leitura) return gasCallT(fn==='lerFoto'?75000:fn==='guardarEstado'&&MOD==='cru'?150000:60000,fn,...args);
+    if(!leitura) return gasCallT(fn==='lerFoto'?75000:fn==='guardarEstado'&&MOD==='cru'?150000:fn==='ratOrc'?200000:60000,fn,...args);
     // leituras: 15 s de limite e até 3 tentativas
     const tentar=n=>gasCallT(15000,fn,...args).catch(e=>{ if(e&&e.code==='tempo'&&n<2) return tentar(n+1); throw e; });
     return tentar(0); }
@@ -4106,6 +4154,9 @@ document.addEventListener('click', async ev=>{
   if(a==='propeq'){ await propRatEquiv(t.dataset.id); return; }
   if(a==='proprat0'){ V.propRat=null; render(); return; }
   if(a==='vercert'){ readEntryInputs(); lerPresCru(); await vcPedir(); return; }
+  if(a==='orcf'){ OF.on=true; OF.err=''; OF.g=null; OF.lidos=[]; ofRender(); return; }
+  if(a==='orcf0'){ OF.on=false; OF.g=null; ofRender(); return; }
+  if(a==='orcfok'){ await ofGravar(); return; }
   if(a==='vercert0'){ V.verCert=null; render(); return; }
   if(a==='vercertum'){ vcAplicar(t.dataset.id); return; }
   if(a==='rtabre'){ readEntryInputs(); lerPresCru(); ratAbrir(t.dataset.id); return; }
