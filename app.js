@@ -296,7 +296,7 @@ function waLink(stId, linhas, destino, rotulo){ const st=stId&&stage(stId), base
   const txt=['*Campeonato do Algarve'+(st?' · '+st.name:'')+'*',...linhas.filter(Boolean),'Ver: '+url].join('\n');
   return `<a class="wabtn" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">${rotulo||'Enviar para o WhatsApp'}</a>`; }
 function waAviso(n){ const t=String(n.text||''); return waLink(n.stage,[n.title, t.length>800?t.slice(0,800)+'…':t, okUrl(n.url)?'Documento: '+n.url:''],'quadro'); }
-function noticeList(list, withStage){ return list.length?`<ul class="notices">${list.map(n=>`<li${ehNovo(n)?' class="nt-novo"':''}><div class="nt-meta">${ehNovo(n)?'<span class="nt-tag">NOVO</span> ':''}${esc(fmtAt2(n.at))}${withStage?' · '+esc(n.stage?((stage(n.stage)||{}).name||''):'Geral'):''}</div><b>${esc(n.title)}</b>${n.text?`<p>${esc(n.text).replace(/\n/g,'<br>')}</p>`:''}${okUrl(n.url)?`<a href="${esc(n.url)}" target="_blank" rel="noopener">Abrir documento ↗</a>`:''}${podeWa(n.stage)?`<div>${waAviso(n)}</div>`:''}</li>`).join('')}</ul>`:'<p class="mute">Ainda não há avisos.</p>'; }
+function noticeList(list, withStage){ return list.length?`<ul class="notices">${list.map(n=>`<li${ehNovo(n)?' class="nt-novo"':''}><div class="nt-meta">${ehNovo(n)?'<span class="nt-tag">NOVO</span> ':''}${esc(fmtAt2(n.at))}${withStage?' · '+esc(n.stage?((stage(n.stage)||{}).name||''):'Geral'):''}</div><b>${esc(n.title)}</b>${n.text?`<p>${esc(n.text).replace(/\n/g,'<br>')}</p>`:''}${okUrl(n.url)?/^nd/.test(n.id)?`<button class="sm" data-act="pedpdfpub" data-id="${esc(n.id.slice(2))}">Descarregar a decisão em PDF ⬇</button>`:`<a href="${esc(n.url)}" target="_blank" rel="noopener">Abrir documento ↗</a>`:''}${podeWa(n.stage)?`<div>${waAviso(n)}</div>`:''}</li>`).join('')}</ul>`:'<p class="mute">Ainda não há avisos.</p>'; }
 function noticeBand(){ const l=sortedNotices(()=>true).slice(0,5); if(!l.length) return '';
   return `<section class="band"><div class="wrap"><h2>Quadro de avisos</h2>${noticeList(l,true)}</div></section>`; }
 function secNotices(){ const l=sortedNotices(()=>true);
@@ -626,13 +626,13 @@ function cardJuriPublico(st,modo){
   const tit=`Comissão de Protestos e Comissão de Regatas · ${esc(st.name)}`;
   if(!JURI.q){ loadQuadro(); return `<div class="card"><h2>${tit}</h2><p class="mute">A carregar…</p></div>`; }
   const L=(JURI.q.pedidos||[]).filter(p=>p.stage===st.id).sort((a,b)=>a.n-b.n), A=L.filter(p=>pedGrupo(p.tipo)==='a'), R=L.filter(p=>pedGrupo(p.tipo)==='r'), Q=L.filter(p=>pedGrupo(p.tipo)==='q'), P=L.filter(p=>pedGrupo(p.tipo)==='p'), E=L.filter(p=>pedGrupo(p.tipo)==='e'&&p.estado!=='invalido'), D=L.filter(p=>pedGrupo(p.tipo)==='d'&&p.estado!=='invalido'), N=L.filter(p=>pedGrupo(p.tipo)==='n'&&p.estado!=='invalido'), T=L.filter(p=>pedGrupo(p.tipo)==='s'&&p.estado!=='invalido');
-  const rows=A.map(p=>`<tr><td>${p.n}</td><td>${esc(PED_TIPO[p.tipo]||p.tipo)}${p.fora&&FORA_T(p.tipo)?` <span class="badge" title="${p.prazo?'Prazo '+esc(p.prazo)+' · entregue '+esc(String(p.at).slice(11,16)):''}">fora de prazo</span>`:''}</td><td>${esc(cls(p.cls)?.name||p.cls)}${p.race?' · '+esc(p.race):''}</td><td>${esc(p.de||PED_DEST[p.por]||'')}${p.contra.length||p.contraCom?' × '+esc([...p.contra,...(p.contraCom?[PED_COM[p.contraCom]]:[])].join(', ')):''}</td><td>${audTxt(p.aud)}</td><td>${p.dec?`<b>${esc(p.dec)}</b>`:esc(PED_EST[p.estado]||p.estado)}</td></tr>`).join('');
+  const rows=A.map(p=>`<tr><td>${p.n}</td><td>${esc(PED_TIPO[p.tipo]||p.tipo)}${p.fora&&FORA_T(p.tipo)?` <span class="badge" title="${p.prazo?'Prazo '+esc(p.prazo)+' · entregue '+esc(String(p.at).slice(11,16)):''}">fora de prazo</span>`:''}</td><td>${esc(cls(p.cls)?.name||p.cls)}${p.race?' · '+esc(p.race):''}</td><td>${esc(p.de||PED_DEST[p.por]||'')}${p.contra.length||p.contraCom?' × '+esc([...p.contra,...(p.contraCom?[PED_COM[p.contraCom]]:[])].join(', ')):''}</td><td>${audTxt(p.aud)}</td><td>${p.dec?`<b>${esc(p.dec)}</b>`:esc(PED_EST[p.estado]||p.estado)}${p.decTxt?`<div style="margin-top:4px"><button class="sm" data-act="pedpdfpub" data-id="${p.id}">Decisão em PDF ⬇</button></div>`:''}</td></tr>`).join('');
   const rRows=R.map(p=>`<tr><td>${p.n}</td><td>${esc(cls(p.cls)?.name||p.cls)}${p.race?' · '+esc(p.race):''}</td><td>${esc(p.de)}</td><td>${esc(PED_EST[p.estado]||p.estado)}</td><td>${esc(p.resposta||'')}</td></tr>`).join('');
   return `<div class="card"><h2>${tit}</h2>${JURI.q.err?'<div class="msg warn">Não foi possível carregar os pedidos (o servidor demorou a responder). <button class="sm" data-act="quadroreload">Tentar de novo</button></div>':''}${prazosTxt(JURI.q.prazos,st.id)}
    ${agendaAud(st,A)}
    <h3>Audiências da Comissão de Protestos</h3>
    ${JURI.q.err?'':A.length?`<div class="scroll"><table><thead><tr><th>N.º</th><th>Pedido</th><th>Classe · regata</th><th>Velas</th><th>Audiência</th><th>Decisão</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="mute">Ainda não há pedidos nesta etapa.</p>'}
-   ${A.some(p=>p.decTxt)?`<h3 style="margin-top:14px">Decisões publicadas</h3>${A.filter(p=>p.decTxt).map(p=>`<details class="qa"><summary>Pedido n.º ${p.n} · ${esc(p.dec||'')}</summary>${decTxtHtml(p.decTxt)}<button class="sm ghost" data-act="pedpdfpub" data-id="${p.id}">PDF da decisão</button></details>`).join('')}`:''}
+   ${A.some(p=>p.decTxt)?`<h3 style="margin-top:14px">Decisões publicadas</h3>${A.filter(p=>p.decTxt).map(p=>`<details class="qa"><summary>Pedido n.º ${p.n} · ${esc(p.dec||'')}</summary>${decTxtHtml(p.decTxt)}<button class="sm ghost" data-act="pedpdfpub" data-id="${p.id}">Descarregar a decisão em PDF</button></details>`).join('')}`:''}
    ${otwPublico(st)}
    ${D.length?`<h3 style="margin-top:14px">Desistências (RET)</h3><div class="scroll"><table><thead><tr><th>N.º</th><th>Classe · regata</th><th>Vela</th><th>Entregue</th><th>Estado</th></tr></thead><tbody>${D.map(p=>`<tr><td>${p.n}</td><td>${esc(cls(p.cls)?.name||p.cls)}${p.race?' · '+esc(p.race):''}</td><td>${esc(p.de)}</td><td>${esc(fmtDia(p.at))} ${esc(String(p.at).slice(11,16))}</td><td>${esc(estTxt(p))}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${N.length?`<h3 style="margin-top:14px">Não saem para a água</h3><div class="scroll"><table><thead><tr><th>N.º</th><th>Classe</th><th>Vela</th><th>Dia</th><th>Estado</th></tr></thead><tbody>${N.map(p=>`<tr><td>${p.n}</td><td>${esc(cls(p.cls)?.name||p.cls)}</td><td>${esc(p.de)}</td><td>${esc(fmtDia(p.quando))}</td><td>${esc(estTxt(p))}</td></tr>`).join('')}</tbody></table></div>`:''}
@@ -892,13 +892,13 @@ function cardPedido(p){ if(pedGrupo(p.tipo)!=='a') return cardPedidoCR(p); const
    <details><summary>Pedido</summary><p style="white-space:pre-wrap">${esc(p.desc)}</p>
     <p class="note">Quando: ${esc(p.quando||'—')} · Onde: ${esc(p.onde||'—')} · Regras: ${esc(p.regras||'—')} · Aviso: ${esc(p.avisou||'—')} · Testemunhas: ${esc(p.testemunhas||'—')}</p>
     ${c?`<p class="note">Responsável: ${esc(c.resp)} · ${esc(c.tel||'')} ${esc(c.email||'')} · Atleta: ${esc(c.nome)}</p>`:''}${anexosHtml(p)}</details>
-   ${!ed&&p.dec&&p.estado==='decidido'?`<details><summary>Decisão</summary><p><b>${esc(p.dec.curta)}</b> ${esc(p.dec.velas||'')} ${esc(p.dec.regatas||'')}</p><p style="white-space:pre-wrap">${esc(p.dec.factos||'')}\n\n${esc(p.dec.conclusoes||'')}\n\n${esc(p.dec.texto||'')}</p></details>`:''}
+   ${!ed&&p.dec&&decEst(p.estado)&&(p.dec.curta||p.dec.texto)?`<details><summary>Decisão</summary><p><b>${esc(p.dec.curta)}</b> ${esc(p.dec.velas||'')} ${esc(p.dec.regatas||'')}</p>${decTxtHtml(p.dec)}</details>`:''}
    ${pedCruz(p)}
    ${cf.length?`<div class="msg warn">Conflito de interesse declarado: ${cf.map(esc).join('; ')}</div>`:''}
-   ${p.dec&&(p.dec.curta||p.dec.texto)?`<div class="row" style="margin:6px 0"><button class="sm ghost" data-act="pedpdf" data-id="${p.id}">PDF da decisão</button></div>`:''}
+   ${p.dec&&(p.dec.curta||p.dec.texto)&&(ed||decEst(p.estado))&&!(JURI.painel||{})[p.id]?`<div class="row" style="margin:6px 0"><button class="sm ghost" data-act="pedpdf" data-id="${p.id}">PDF da decisão</button></div>`:''}
    ${ed?pqAcoes(p):''}${btnApagar(p)}</div>`; }
 /* ---------- Ações rápidas nos pedidos à Comissão de Protestos: marcar audiência e decidir ---------- */
-const PQ_RES={pen:'Penalizar barco(s)',imp:'Improcedente',repc:'Reparação concedida',repr:'Reparação recusada',adv:'Advertência',outra:'Outra'};
+const PQ_RES={pen:'Penalizar barco(s)',imp:'Improcedente',repc:'Reparação concedida',repr:'Reparação recusada',adv:'Advertência',inv:'Inválido',outra:'Outra'};
 const PQ_LINHAS=m=>m==='pen'||m==='repc'||m==='outra';
 const PQ_SALA='Sala de protestos';
 const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -932,7 +932,7 @@ function pqRegata(p,c){ const n=+(String(p.race||'').match(/\d+/)||[])[0]; if(!n
   const r=S.races.find(x=>x.stage===p.stage&&x.cls===(c||p.cls)&&+x.n===n); return r?r.id:''; }
 const pqNovaLinha=(p,b,code)=>({cls:b.c,race:pqRegata(p,b.c),e:b.e.id,code});
 function pqModo(p){ const m=(JURI.modo||{})[p.id]; if(m!==undefined) return m;
-  const c=pedVal(p,'dec.curta'); if(!c) return '';
+  const c=pedVal(p,'dec.curta'); if(!c) return p.estado==='invalido'?'inv':'';
   if(c==='Outra') return aplLista(p).some(x=>['DSQ','DNE','SCP','ZFP','DGM'].includes(x.code))?'pen':'outra';
   if(['DSQ','DNE','Penalização em pontos'].includes(c)) return 'pen';
   return Object.keys(PQ_RES).find(k=>PQ_RES[k]===c)||'outra'; }
@@ -951,8 +951,8 @@ function pqResumo(p,modo,L){ const F=L.filter(x=>aplEnt(p,x)), fam=familia(p.cls
 function pqAuto(p){ const modo=pqModo(p), L=PQ_LINHAS(modo)?aplLista(p):[], novo=pqResumo(p,modo,L), ant=pqResumo(p,modo,(p.dec&&p.dec.aplicar)||[]), ed=JURI.edit[p.id]||{};
   const escolhe=k=>{ const chave='dec.'+k, v=pedVal(p,chave); return chave in ed||(v&&v!==(p.dec||{})[k])||(v&&v!==ant[k])?v:novo[k]; };
   return {curta:novo.curta,velas:escolhe('velas'),regatas:escolhe('regatas')}; }
-/* Nomes da Comissão de Protestos: os da última decisão desta etapa */
-function pqJuriDef(p){ const L=JURI.full.pedidos.filter(x=>x.stage===p.stage&&x.id!==p.id&&x.dec&&x.dec.juri); return L.length?L[L.length-1].dec.juri:CAP.me||''; }
+/* Comissão de Protestos: os nomeados para a etapa; sem nomeados, os da última decisão */
+function pqJuriDef(p){ const N=pqNomeados(p); if(N.length) return N.map(x=>x.nome).join(', '); const L=JURI.full.pedidos.filter(x=>x.stage===p.stage&&x.id!==p.id&&x.dec&&x.dec.juri); return L.length?L[L.length-1].dec.juri:CAP.me||''; }
 const pqChip=(on,act,id,v,txt)=>`<button class="tab" style="min-height:40px;padding:6px 14px" data-act="${act}" data-id="${id}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(txt)}</button>`;
 const pqMsg=id=>{ const m=(JURI.pmsg||{})[id]; return m?`<div class="msg ${m[0]}" role="status">${esc(m[1])}</div>`:''; };
 const pqLinha=(t,h)=>`<div style="margin:8px 0"><div class="note" style="margin:0 0 4px">${t}</div><div class="row">${h}</div></div>`;
@@ -972,32 +972,76 @@ function pqPainelAud(p){ const a=(JURI.aud||{})[p.id], st=juriStage(p.stage), di
    ${pqLinha('Local',pqChip(!outraSala,'pqsala',p.id,PQ_SALA,PQ_SALA)+pqChip(outraSala,'pqsala',p.id,'','Outro')+(outraSala?`<input data-pq="local" data-id="${p.id}" value="${esc(a.local)}" maxlength="80" placeholder="Local" aria-label="Outro local">`:''))}
    ${choques.map(c=>`<div class="msg warn">⚠ ${esc(c)}</div>`).join('')}
    <div class="row" style="margin-top:10px"><button class="pri" data-act="pqmarcar" data-id="${p.id}">Marcar para ${esc(pqDiaTxt(a.dia))}${apos?', a seguir ao protesto n.º '+esc(a.apos):a.hora?' às '+esc(a.hora):''}</button><button class="ghost" data-act="pqfechar" data-id="${p.id}">Cancelar</button></div>${pqMsg(p.id)}</div>`; }
-function pqPainelDec(p){ const modo=pqModo(p), L=aplLista(p), a=modo?pqAuto(p):null, v=k=>esc(pedVal(p,k));
-  const area=(k,lab)=>`<label class="fld"><span>${lab}</span><textarea data-ped="${p.id}" data-f="${k}" rows="3" maxlength="4000">${v(k)}</textarea></label>`;
-  const fld=(k,lab,val,max)=>`<label class="fld"><span>${lab}</span><input data-ped="${p.id}" data-f="${k}" value="${esc(val)}" maxlength="${max}"></label>`;
-  const usados=new Set(L.map(x=>aplCls(p,x)+'|'+x.e)), atalhos=pqBarcos(p).filter(b=>!usados.has(b.c+'|'+b.e.id));
-  return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:6px"><h3 style="margin:6px 0">Decisão</h3>
-   ${area('dec.factos','Factos apurados')}${area('dec.conclusoes','Conclusões e regras aplicáveis')}${area('dec.texto','Decisão')}
-   <div class="row" role="group" aria-label="Decisão" style="margin:8px 0">${Object.entries(PQ_RES).map(([k,t])=>pqChip(modo===k,'pqres',p.id,k,t)).join('')}</div>
+/* ---------- Campos da decisão (modelo «Decisão do Caso») ---------- */
+const pqTem=(p,k)=>k in (JURI.edit[p.id]||{})||!!(JURI.use[p.id]&&k in ((JURI.rasc?.['ped:'+p.id]||{}).dados||{}));
+/* Pormenores: por predefinição o texto do pedido; a Comissão pode corrigi-lo sem alterar o pedido */
+const pqPorm=p=>pqTem(p,'dec.pormenores')?pedVal(p,'dec.pormenores'):p.dec&&(p.dec.modelo||p.dec.pormenores)?p.dec.pormenores||'':p.desc||'';
+const pqPub=p=>pqTem(p,'pub')?pedVal(p,'pub'):decEst(p.estado)&&p.dec&&(p.dec.modelo||p.dec.texto||p.dec.factos)?(p.pub==='completa'?'completa':'resumo'):'completa';
+/* Comissão de Protestos nomeada para a etapa (presidente primeiro) */
+const pqNomeados=p=>((JURI.full&&JURI.full.cp)||{})[p.stage]||[];
+const pqJuriLista=t=>String(t||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+function pqJuriTxt(p){ return pqTem(p,'dec.juri')?pedVal(p,'dec.juri'):(p.dec&&p.dec.juri)||pqJuriDef(p); }
+function pqAssina(p){ if(pqTem(p,'dec.assina')) return pedVal(p,'dec.assina'); if(p.dec&&(p.dec.modelo||p.dec.assina)) return p.dec.assina||''; const n=pqNomeados(p).find(x=>x.cargo==='PCP'); return n?n.nome:''; }
+const pqJL=p=>{ JURI.jl=JURI.jl||{}; return JURI.jl[p.id]=JURI.jl[p.id]||pqJuriLista(pqJuriTxt(p)); };
+const pqJuriPoe=id=>{ (JURI.edit[id]=JURI.edit[id]||{})['dec.juri']=JURI.jl[id].map(x=>x.replace(/[,;\n]+/g,' ').trim()).filter(Boolean).join(', '); rascAgendar(id); };
+document.addEventListener('input', ev=>{ const t=ev.target; if(!t.dataset||!t.dataset.pqj) return; const L=(JURI.jl||{})[t.dataset.pqj]; if(!L) return; L[+t.dataset.i]=t.value; pqJuriPoe(t.dataset.pqj); });
+function pqJuriHtml(p){ const L=pqJL(p), N=pqNomeados(p).filter(n=>!L.some(x=>decNorm(x)===decNorm(n.nome)));
+  return `<div class="fld"><span>Composição da Comissão de Protestos</span><p class="note" style="margin:0 0 6px">${pqNomeados(p).length?'Vem com os nomeados para esta etapa.':'Não há nomeados para esta etapa: escreva os nomes.'} Pode alterar, tirar e acrescentar membros só para este caso.</p>
+   ${L.map((x,i)=>`<div class="row" style="margin:4px 0"><input data-pqj="${p.id}" data-i="${i}" value="${esc(x)}" maxlength="80" placeholder="Nome" aria-label="Membro ${i+1}" style="flex:1 1 200px"><button class="sm ghost" data-act="pqjdel" data-id="${p.id}" data-v="${i}" aria-label="Tirar o membro ${i+1}">Tirar</button></div>`).join('')}
+   <div class="row" style="margin:6px 0"><button class="sm" data-act="pqjadd" data-id="${p.id}" data-v="">+ Acrescentar membro</button>${N.map(n=>`<button class="sm ghost" data-act="pqjadd" data-id="${p.id}" data-v="${esc(n.nome)}">+ ${esc(n.nome)}</button>`).join('')}</div></div>`; }
+/* Nada de nomes nem idades de quem está em prova: procura nomes de inscritos, contactos e idades no texto antes de publicar */
+const decNorm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function pqNomes(p,textos){ const orig=textos.join('\n'), t=' '+decNorm(orig)+' ', achou=new Set(), liga=/^(de|da|do|das|dos|e)$/;
+  const tk=n=>decNorm(n).split(' ').filter(x=>x.length>1&&!liga.test(x)), sem=' '+tk(orig).join(' ')+' ';
+  const partes=n=>String(n||'').split(/\s*[\/&+]\s*|\s+e\s+(?=[A-ZÀ-Ý]\S+\s+[A-ZÀ-Ý])/).filter(Boolean);
+  const nomes=[]; clsEtapa(p).forEach(c=>(S.entries[c]||[]).forEach(e=>[p.cls==='cru-orc'?'':e.name,e.crew,e.skipper].forEach(n=>{ if(typeof n==='string') nomes.push(...partes(n)); })));
+  nomes.forEach(n=>{ const k=tk(n); if(k.length<2) return; const pares=[k[0]+' '+k[k.length-1],...k.slice(1).map((x,i)=>k[i]+' '+x)]; if(pares.some(x=>sem.includes(' '+x+' '))) achou.add(n.trim()); });
+  const c=p.contacto||{}, velas=[p.de&&p.de.sail,...(p.contra||[]).map(x=>x.sail)].filter(Boolean).map(pedVela), meus=[p.cls==='cru-orc'?'':p.de&&p.de.name,c.nome,c.resp];
+  clsEtapa(p).forEach(k=>(S.entries[k]||[]).forEach(e=>{ if(velas.includes(pedVela(e.sail))) meus.push(k==='cru-orc'?e.skipper:e.name); }));
+  /* das partes basta o primeiro ou o último nome, escrito com maiúscula */
+  const mai=new Set((orig.match(/[A-ZÀ-Ý][\wÀ-ÿ]+/g)||[]).map(decNorm)), comum=/^(vela|vento|norte|sul|este|oeste|costa|praia|rio|mar|barco|regata|comissao|protestos)$/;
+  if(!p.por) meus.forEach(n=>{ const k=tk(n); [k[0],k[k.length-1]].forEach(x=>{ if(x&&x.length>2&&!comum.test(x)&&mai.has(x)) achou.add(String(n).trim()); }); });
+  if(/\b\d{1,2}\s+anos\b/i.test(orig)) achou.add('uma idade («… anos»)'); if(/\S@\S+\.\S/.test(orig)) achou.add('um e-mail'); if(/(^|\D)9\d{2}\s?\d{3}\s?\d{3}(\D|$)/.test(orig)) achou.add('um telemóvel');
+  return [...achou].slice(0,6); }
+/* Frase da decisão a partir do resultado escolhido, para quando a Comissão não escreve outra */
+function pqFrase(p,modo){ const f={imp:p.tipo==='protesto'?'Protesto improcedente.':'Pedido improcedente.',repr:'Reparação recusada.',adv:'Advertência.',inv:p.tipo==='protesto'?'O protesto é inválido.':'O pedido é inválido.'}[modo]; if(f) return f;
+  const C={DSQ:'é desclassificada (DSQ)',DNE:'é desclassificada, sem poder descartar o resultado (DNE)',DGM:'é desclassificada por má conduta (DGM)',ZFP:'recebe uma penalização de 20% (ZFP)'};
+  return !PQ_LINHAS(modo)?'':aplLista(p).map(x=>{ const e=aplEnt(p,x), r=S.races.find(k=>k.id===x.race); if(!e||!r||!x.code) return '';
+    const t=x.code==='SCP'?`recebe uma penalização de ${x.pct||20}% (SCP)`:x.code==='RDG'?`recebe reparação${x.pts?' de '+String(x.pts).replace('.',',')+' pontos':''} (RDG)`:x.code==='RDGa'?'recebe reparação com a média das outras regatas (RDGa)':x.code==='RDGb'?'recebe reparação com a média das regatas anteriores (RDGb)':C[x.code]||x.code;
+    return `A vela ${e.sail}${familia(p.cls).includes(aplCls(p,x))?'':' ('+nomeCls(aplCls(p,x))+')'} ${t} na regata ${r.n}.`; }).filter(Boolean).join('\n'); }
+function pqPainelDec(p){ const modo=pqModo(p), L=aplLista(p), a=modo?pqAuto(p):null, prot=p.tipo==='protesto';
+  const area=(k,lab,val,rows,ph)=>`<label class="fld"><span>${lab}</span><textarea data-ped="${p.id}" data-f="${k}" rows="${rows||3}" maxlength="4000" placeholder="${esc(ph||'')}">${esc(val===undefined?pedVal(p,k):val)}</textarea></label>`;
+  const fld=(k,lab,val,max,x)=>`<label class="fld"><span>${lab}</span><input data-ped="${p.id}" data-f="${k}" value="${esc(val)}" maxlength="${max}" ${x||''}></label>`;
+  const usados=new Set(L.map(x=>aplCls(p,x)+'|'+x.e)), atalhos=pqBarcos(p).filter(b=>!usados.has(b.c+'|'+b.e.id)), pub=pqPub(p);
+  return `<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:6px"><h3 style="margin:6px 0">Decisão do caso n.º ${p.n}</h3>
+   <div class="msg warn" style="margin:6px 0">Não escreva nomes nem idades de quem está em prova. Identifique cada um pelo número de vela e pela função, por exemplo «o timoneiro da vela 1111».</div>
+   <p class="note">Escreva um ponto por linha: o PDF numera-os sozinho.</p>
+   ${area('dec.pormenores',(prot?'Pormenores do protesto':'Pormenores do pedido')+' (vem do pedido; pode corrigir)',pqPorm(p),4)}
+   ${area('dec.processuais','Questões processuais',undefined,4,'Representantes e observadores\nObjeções aos membros da Comissão\nValidade\nTestemunhas e outras provas')}
+   ${area('dec.factos','Factos apurados',undefined,5)}${area('dec.conclusoes',modo==='inv'?'Conclusão (motivo de ser inválido) *':'Conclusão')}${fld('dec.regras','Regra(s) aplicável(eis)',pedVal(p,'dec.regras'),300,'placeholder="ex.: RRV 10, 14"')}
+   <div class="fld"><span>Resultado</span></div><div class="row" role="group" aria-label="Decisão" style="margin:0 0 8px">${Object.entries(PQ_RES).map(([k,t])=>pqChip(modo===k,'pqres',p.id,k,t)).join('')}</div>
    ${PQ_LINHAS(modo)?aplEditor(p,modo,atalhos):''}
-   ${modo?`${a?`<p class="note">No quadro público: <b>${esc(a.curta)}</b>${a.velas?' · '+esc(a.velas):''}${a.regatas?' · '+esc(a.regatas):''}</p>`:''}
-   <details data-pqmais="${p.id}" ${(JURI.mais||{})[p.id]?'open':''}><summary>Mais campos (velas, regatas, Comissão de Protestos, publicação)</summary><div class="grid2">
-   ${fld('dec.velas','Velas afetadas (pública)',a?a.velas:pedVal(p,'dec.velas'),80)}${fld('dec.regatas','Regatas afetadas (pública)',a?a.regatas:pedVal(p,'dec.regatas'),60)}${fld('dec.juri','Comissão de Protestos (nomes)',pedVal(p,'dec.juri')||pqJuriDef(p),200)}
-   <label class="fld"><span>Publicar no quadro</span><select data-ped="${p.id}" data-f="pub"><option value="resumo">Só o resumo</option><option value="completa" ${pedVal(p,'pub')==='completa'?'selected':''}>Decisão completa</option></select></label></div></details>`
-   :'<p class="note">Escolha uma das opções antes de publicar.</p>'}
-   <div class="row" style="margin-top:10px"><button class="pri" data-act="pqpublicar" data-id="${p.id}">${p.estado==='decidido'?'Gravar correção':'Publicar decisão'}</button><button class="ghost" data-act="pqfechar" data-id="${p.id}">Guardar rascunho e fechar</button></div>${pqMsg(p.id)}</div>`; }
+   ${area('dec.texto','Decisão',undefined,2,modo?pqFrase(p,modo):'')}${modo&&!String(pedVal(p,'dec.texto')).trim()&&pqFrase(p,modo)?'<p class="note" style="margin:0 0 6px">Se deixar em branco, fica a frase sugerida.</p>':''}
+   ${pqJuriHtml(p)}
+   <div class="grid2">${fld('dec.assina','Quem assina (nome)',pqAssina(p),80)}${fld('dec.cargo','Cargo de quem assina',pqTem(p,'dec.cargo')?pedVal(p,'dec.cargo'):(p.dec&&p.dec.cargo)||DEC_CARGO,80,'list="pqcargos"')}</div><datalist id="pqcargos"><option value="${DEC_CARGO}"><option value="Membro da Comissão de Protestos"><option value="Presidente do painel"></datalist>
+   ${modo?`${a?`<p class="note">No quadro público: <b>${esc(a.curta)}</b>${modo!=='inv'&&a.velas?' · '+esc(a.velas):''}${modo!=='inv'&&a.regatas?' · '+esc(a.regatas):''}</p>`:''}
+   <details data-pqmais="${p.id}" ${(JURI.mais||{})[p.id]?'open':''}><summary>Mais campos (velas, regatas, publicação)</summary><div class="grid2">
+   ${fld('dec.velas','Velas afetadas (pública)',a?a.velas:pedVal(p,'dec.velas'),80)}${fld('dec.regatas','Regatas afetadas (pública)',a?a.regatas:pedVal(p,'dec.regatas'),60)}
+   <label class="fld"><span>Publicar no quadro</span><select data-ped="${p.id}" data-f="pub"><option value="completa" ${pub==='completa'?'selected':''}>Decisão completa e PDF</option><option value="resumo" ${pub!=='completa'?'selected':''}>Só o resumo (sem PDF público)</option></select></label></div></details>`
+   :'<p class="note">Escolha um resultado antes de publicar.</p>'}
+   <div class="row" style="margin-top:10px"><button class="pri" data-act="pqpublicar" data-id="${p.id}">${decEst(p.estado)?'Gravar correção':'Publicar decisão'}</button><button data-act="pedpdf" data-id="${p.id}">PDF da decisão</button><button class="ghost" data-act="pqfechar" data-id="${p.id}">Guardar rascunho e fechar</button></div>${pqMsg(p.id)}</div>`; }
 function pqAcoes(p){ const aberto=(JURI.painel||{})[p.id], bq=p.bloq&&p.bloq.user!==CAP.user?p.bloq:null, b=(act,t,cl='')=>`<button class="${cl}" data-act="${act}" data-id="${p.id}">${t}</button>`;
   const r=JURI.rasc?.['ped:'+p.id];
   if(bq) return `<div class="msg warn">Em edição por <b>${esc(bq.nome)}</b> desde ${esc(bq.desde||'')}. <button class="sm" data-act="pedforcar" data-id="${p.id}">Assumir a edição</button></div>`;
   if(aberto) return aberto==='aud'?pqPainelAud(p):pqPainelDec(p);
   const e=p.estado, bts=e==='recebido'?b('pqaud','Marcar audiência','pri')+b('pqdec','Decidir já')+b('pqret','Retirado','ghost sm')+b('pqinv','Inválido','ghost sm')
     :e==='agendado'?b('pqdec','Abrir decisão','pri')+b('pqaud','Remarcar audiência')+b('pqret','Retirado','ghost sm')+b('pqinv','Inválido','ghost sm')
-    :e==='decidido'?b('pqdec','Corrigir decisão','sm'):b('pqreab','Voltar a «Recebido»','sm');
+    :e==='decidido'?b('pqdec','Corrigir decisão','sm'):(e==='invalido'?b('pqdec','Corrigir decisão','sm'):'')+b('pqreab','Voltar a «Recebido»','sm');
   return `${r&&!JURI.use[p.id]&&!JURI.edit[p.id]?`<div class="msg warn">Tem um rascunho de ${esc(r.at)}. <button class="sm" data-act="rascusar" data-id="${p.id}">Recuperar</button> <button class="sm ghost" data-act="rascdel" data-id="${p.id}">Descartar</button></div>`:''}<div class="row" style="margin:10px 0 0">${bts}</div>${pqMsg(p.id)}`; }
 async function pqAbrir(id,qual){ JURI.painel=JURI.painel||{}; JURI.pmsg=JURI.pmsg||{}; delete JURI.pmsg[id];
   await pedBloq(id,'pegar'); if(!JURI.mine[id]) return; const p=JURI.full.pedidos.find(x=>x.id===id);
   if(qual==='aud'){ JURI.aud=JURI.aud||{}; const dia=p.aud?.dia||pqDiaDef(juriStage(p.stage)); JURI.aud[id]={dia,hora:p.aud?.hora||pqHoras(dia)[0],local:p.aud?.local||PQ_SALA,apos:p.aud?.apos||pqRefDef(p),modo:p.aud?.apos?'apos':p.aud?.hora?'hora':pqModoHora(p,dia),fixo:!!(p.aud?.apos||p.aud?.hora)}; }
-  JURI.painel[id]=qual; render(); }
+  if(JURI.jl) delete JURI.jl[id]; JURI.painel[id]=qual; render(); }
 async function pqFechar(id){ delete JURI.painel[id]; await rascFlushAll(); await pedBloq(id,'largar'); }
 /* Grava e mostra o resultado junto do pedido; só fecha o painel se correu bem */
 async function pqGravar(id){ JURI.pmsg=JURI.pmsg||{}; JURI.pmsg[id]=['warn','A gravar…']; render();
@@ -1009,6 +1053,8 @@ async function pqGravar(id){ JURI.pmsg=JURI.pmsg||{}; JURI.pmsg[id]=['warn','A g
 async function pqAcao(a,t){ const id=t.dataset.id, v=t.dataset.v, p=JURI.full&&JURI.full.pedidos.find(x=>x.id===id); if(!p) return;
   const ed=()=>JURI.edit[id]=JURI.edit[id]||{}, au=(JURI.aud||{})[id];
   if(a==='pqaud') return pqAbrir(id,'aud'); if(a==='pqdec') return pqAbrir(id,'dec'); if(a==='pqfechar') return pqFechar(id);
+  if(a==='pqinv'){ await pqAbrir(id,'dec'); if((JURI.painel||{})[id]==='dec'){ (JURI.modo=JURI.modo||{})[id]='inv'; render(); } return; }
+  if(a==='pqjadd'||a==='pqjdel'){ const L=pqJL(p); if(a==='pqjdel') L.splice(+v,1); else L.push(v||''); pqJuriPoe(id); render(); if(a==='pqjadd'&&!v){ const q=document.querySelectorAll(`[data-pqj="${id}"]`); if(q.length) q[q.length-1].focus(); } return; }
   if(a==='pqdia'){ au.outroDia=!v; if(v){ au.dia=v; au.hora=pqHoras(v)[0]; if(!au.fixo) au.modo=pqModoHora(p,v); } return render(); }
   if(a==='pqmodo'){ au.modo=v; au.fixo=true; return render(); }
   if(a==='pqhora'){ au.hora=v; return render(); }
@@ -1033,10 +1079,14 @@ async function pqAcao(a,t){ const id=t.dataset.id, v=t.dataset.v, p=JURI.full&&J
     if(new Set(L.map(x=>x.e+'|'+x.race)).size<L.length) return falha('O mesmo barco aparece duas vezes na mesma regata.');
     if((modo==='pen'||modo==='repc')&&!L.length) return falha('Acrescente pelo menos um barco.');
     if(L.some(x=>x.code==='RDG'&&!String(x.pts||'').trim())) return falha('Indique os pontos da reparação (RDG).');
-    const res=pqAuto(p);
-    const txt=`${p.estado==='decidido'?'Gravar a correção':'Publicar a decisão'} do pedido n.º ${p.n}? ${res.curta}${res.velas?' · '+res.velas:''}${res.regatas?' · '+res.regatas:''}. ${L.length?'As classificações são alteradas.':'Sem alteração nas classificações.'}`;
-    askConfirm(txt,()=>{ Object.assign(ed(),{'dec.aplicar':L,'dec.curta':res.curta,'dec.velas':res.velas,'dec.regatas':res.regatas,'dec.juri':pedVal(p,'dec.juri')||pqJuriDef(p),estado:'decidido'}); return pqGravar(id); }); return; }
-  const est={pqret:'retirado',pqinv:'invalido',pqreab:'recebido'}[a];
+    const res=pqAuto(p), inv=modo==='inv', g=k=>pedVal(p,k), corr=decEst(p.estado); if(inv) res.velas=res.regatas='';
+    if(!JURI.full.decModelo) return falha('O servidor ainda não guarda os campos novos da decisão: falta implementar a versão nova no Apps Script. O texto fica no rascunho.');
+    if(inv&&!String(g('dec.conclusoes')).trim()) return falha('Escreva na conclusão o motivo de o pedido ser inválido.');
+    const cg=(pqTem(p,'dec.cargo')?g('dec.cargo'):(p.dec&&p.dec.cargo)||DEC_CARGO).trim()||DEC_CARGO, porm=pqPorm(p), pub=pqPub(p);
+    const nm=pqNomes(p,[porm,...['dec.processuais','dec.factos','dec.conclusoes','dec.regras','dec.texto'].map(g),res.velas]);
+    const txt=`${nm.length?'ATENÇÃO: o texto parece ter dados pessoais: '+nm.join('; ')+'. Deve cancelar e trocar pelo número de vela. Se não for o caso, pode continuar. ':''}${corr?'Gravar a correção':'Publicar a decisão'} do pedido n.º ${p.n}? ${res.curta}${res.velas?' · '+res.velas:''}${res.regatas?' · '+res.regatas:''}. ${L.length?'As classificações são alteradas.':'Sem alteração nas classificações.'} ${pub==='completa'?'A decisão completa e o PDF ficam públicos no quadro de avisos.':'Só o resumo fica público, sem PDF.'}`;
+    askConfirm(txt,()=>{ Object.assign(ed(),{'dec.aplicar':L,'dec.curta':res.curta,'dec.velas':res.velas,'dec.regatas':res.regatas,'dec.juri':pqJuriTxt(p),'dec.pormenores':porm,'dec.assina':String(pqAssina(p)).trim(),'dec.cargo':cg,'dec.texto':String(g('dec.texto')).trim()||pqFrase(p,modo),'dec.modelo':1,pub,estado:inv?'invalido':'decidido'}); return pqGravar(id); }); return; }
+  const est={pqret:'retirado',pqreab:'recebido'}[a];
   if(est){ askConfirm(`Passar o pedido n.º ${p.n} a «${PED_EST[est]}»?`,async()=>{ await pedBloq(id,'pegar'); if(!JURI.mine[id]) return; ed().estado=est; return pqGravar(id); }); } }
 document.addEventListener('change', ev=>{ const t=ev.target; if(!t.dataset||!t.dataset.pq) return; const a=(JURI.aud||{})[t.dataset.id]; if(!a) return; a[t.dataset.pq]=t.value; render(); });
 document.addEventListener('toggle', ev=>{ const t=ev.target; if(t.dataset&&t.dataset.pqmais) (JURI.mais=JURI.mais||{})[t.dataset.pqmais]=t.open; }, true);
@@ -1080,7 +1130,7 @@ document.addEventListener('change', ev=>{ const t=ev.target; if(!t.dataset||!t.d
   if(t.dataset.k==='cls'){ x.race=pqRegata(JURI.full.pedidos.find(p=>p.id===t.dataset.apl),t.value); x.e=''; }
   if(t.dataset.k==='race'&&x.e){ const rc=(S.races.find(r=>r.id===x.race)||{}).cls; if(rc&&!(S.entries[rc]||[]).some(e=>e.id===x.e)) x.e=''; } }); if(['code','race','cls','e'].includes(t.dataset.k)) render(); });
 function pedCampos(id){ const e=Object.assign({},(JURI.use[id]&&JURI.rasc?.['ped:'+id]?.dados)||{},JURI.edit[id]||{}), p=JURI.full.pedidos.find(x=>x.id===id), g=k=>k in e?e[k]:pedVal(p,k);
-  const ap=g('dec.aplicar'); if(pedGrupo(p.tipo)!=='a'){ const o={estado:g('estado'),resposta:g('resposta'),publicar:!!g('publicar')}; if(!['q','e','d','n','s'].includes(pedGrupo(p.tipo))){ const ar=g('aplicar'); o.aplicar=Array.isArray(ar)?ar:[]; } return o; } return {aplicar:Array.isArray(ap)?ap:[],pub:g('pub')==='completa'?'completa':'resumo',aud:{dia:g('aud.dia'),hora:g('aud.hora'),local:g('aud.local'),apos:g('aud.apos')},estado:g('estado'),dec:{curta:g('dec.curta'),velas:g('dec.velas'),regatas:g('dec.regatas'),juri:g('dec.juri'),factos:g('dec.factos'),conclusoes:g('dec.conclusoes'),texto:g('dec.texto')}}; }
+  const ap=g('dec.aplicar'); if(pedGrupo(p.tipo)!=='a'){ const o={estado:g('estado'),resposta:g('resposta'),publicar:!!g('publicar')}; if(!['q','e','d','n','s'].includes(pedGrupo(p.tipo))){ const ar=g('aplicar'); o.aplicar=Array.isArray(ar)?ar:[]; } return o; } return {aplicar:Array.isArray(ap)?ap:[],pub:g('pub')==='completa'?'completa':'resumo',aud:{dia:g('aud.dia'),hora:g('aud.hora'),local:g('aud.local'),apos:g('aud.apos')},estado:g('estado'),dec:{curta:g('dec.curta'),velas:g('dec.velas'),regatas:g('dec.regatas'),juri:g('dec.juri'),factos:g('dec.factos'),conclusoes:g('dec.conclusoes'),texto:g('dec.texto'),pormenores:g('dec.pormenores'),processuais:g('dec.processuais'),regras:g('dec.regras'),assina:g('dec.assina'),cargo:g('dec.cargo'),modelo:g('dec.modelo')?1:0}}; }
 function rascAgendar(id){ clearTimeout(JURI.timers[id]); JURI.timers[id]=setTimeout(()=>rascGravar(id),4000); }
 async function rascGravar(id){ clearTimeout(JURI.timers[id]); delete JURI.timers[id]; const d=Object.assign({},(JURI.use[id]&&JURI.rasc?.['ped:'+id]?.dados)||{},JURI.edit[id]||{});
   if(!CAP.code||!Object.keys(d).length) return; try{ await gasCall('rascunho',CAP.code,'ped:'+id,d); JURI.rasc=JURI.rasc||{}; JURI.rasc['ped:'+id]={at:nowTxt(),dados:d}; JURI.use[id]=true; }catch(e){} }
@@ -1128,28 +1178,84 @@ async function cfGravar(stId,apagar){ const f=JURI.cf||{}, d=apagar?{apagar:true
 document.addEventListener('change', ev=>{ const t=ev.target; if(!t.dataset) return;
   if(t.dataset.cf==='nenhum'){ JURI.cf.nenhum=t.checked; render(); } });
 
-// Decisão completa (factos, conclusões, decisão, Comissão de Protestos)
-const decTxtHtml=d=>[['Factos apurados',d.factos],['Conclusões e regras aplicáveis',d.conclusoes],['Decisão',d.texto],['Comissão de Protestos',d.juri]].filter(x=>x[1]).map(([t,x])=>`<p style="margin:6px 0 2px"><b>${t}</b></p><p style="white-space:pre-wrap;margin:0 0 6px">${esc(x)}</p>`).join('');
-// PDF: abre a decisão numa página própria e chama a impressão («Guardar como PDF»). Sem contactos.
-function pedPdf(o){ const st=juriStage(o.stage), c=cls(o.cls), linhas=[['Etapa',`${st.name||o.stage}${st.club?' · '+clubName(st.club):''}`],['Pedido',`n.º ${o.n} · ${PED_TIPO[o.tipo]||o.tipo}${o.fora&&FORA_T(o.tipo)?' (fora de prazo)':''}`],['Classe · regata',`${c?.name||o.cls}${o.race?' · '+o.race:''}`],
-    ['Parte que pede',o.parte||'—'],['Partes visadas',o.visadas||'—'],['Entregue',o.at?fmtDia(o.at)+' '+String(o.at).slice(11,16):'—'],['Audiência',o.aud&&(o.aud.dia||o.aud.hora||o.aud.apos)?`${fmtDia(o.aud.dia)} ${audH(o.aud)}${o.aud.local?' · '+o.aud.local:''}`:'—'],['Decisão',o.curta||'—']];
-  const sec=(t,x)=>x?`<h2>${t}</h2><p class="pre">${esc(x)}</p>`:'';
-  const html=`<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Decisão da Comissão de Protestos · ${esc(st.name||'')} · pedido n.º ${o.n}</title><style>
-   body{font:12pt/1.45 Barlow,Arial,sans-serif;color:#0c1f2e;margin:18mm}h1{font-size:17pt;margin:0 0 4px}h2{font-size:12.5pt;margin:16px 0 4px;border-bottom:1px solid #cfd9e0;padding-bottom:2px}
-   .top{font-size:10.5pt;color:#4b5d6b;margin-bottom:12px}table{border-collapse:collapse;width:100%;margin-top:8px}td{border:1px solid #cfd9e0;padding:5px 8px;vertical-align:top}td:first-child{width:32%;font-weight:600;background:#f1f5f8}
-   .pre{white-space:pre-wrap;margin:0}.foot{margin-top:22px;font-size:10pt;color:#4b5d6b}@page{size:A4;margin:0}</style></head><body>
-   <div class="top">Associação Regional de Vela do Sul · ${NOME_CAMP} ${esc(S.season||'')}</div><h1>Decisão da Comissão de Protestos · pedido n.º ${o.n}</h1>
-   <table>${linhas.map(([a,b])=>`<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</table>
-   ${sec('Factos apurados',o.factos)}${sec('Conclusões e regras aplicáveis',o.conclusoes)}${sec('Decisão',o.texto)}${sec('Comissão de Protestos',o.juri)}
-   <p class="foot">Documento emitido em ${esc(new Date().toLocaleString('pt-PT'))} a partir da página do campeonato.</p></body></html>`;
-  const w=window.open('','_blank'); if(!w){ V.msg=['err','O navegador bloqueou a janela do PDF. Permita janelas deste site e tente de novo.']; render(); return; }
-  w.document.open(); w.document.write(html); w.document.close(); w.focus(); setTimeout(()=>{ try{ w.print(); }catch(e){} },400); }
-function pedPdfGest(id){ const p=JURI.full.pedidos.find(x=>x.id===id); if(!p) return; const d=Object.assign({},p.dec||{}), g=k=>pedVal(p,k);
-  pedPdf({stage:p.stage,n:p.n,tipo:p.tipo,fora:p.fora,cls:p.cls,race:p.race,at:p.at,aud:{dia:g('aud.dia'),hora:g('aud.hora'),local:g('aud.local'),apos:g('aud.apos')},
-    parte:p.por?p.de.name:`${p.de.sail} ${p.de.name} (${clubName(p.de.club)})`, visadas:[...(p.contra||[]).map(x=>x.sail+(x.club?' ('+clubName(x.club)+')':'')),...(p.contraCom?[PED_DEST[p.contraCom]]:[])].join(', '),
-    curta:[g('dec.curta')||d.curta,g('dec.velas'),g('dec.regatas')].filter(Boolean).join(' · '),factos:g('dec.factos'),conclusoes:g('dec.conclusoes'),texto:g('dec.texto'),juri:g('dec.juri')}); }
-function pedPdfPub(id){ const p=(JURI.q&&JURI.q.pedidos||[]).find(x=>x.id===id); if(!p||!p.decTxt) return;
-  pedPdf({stage:p.stage,n:p.n,tipo:p.tipo,fora:p.fora,cls:p.cls,race:p.race,at:p.at,aud:p.aud,parte:p.por?PED_POR[p.por]:'vela '+p.de,visadas:[...(p.contra||[]),...(p.contraCom?[PED_DEST[p.contraCom]]:[])].join(', '),curta:p.dec,...p.decTxt}); }
+// Decisão completa, pela ordem do modelo
+const decTxtHtml=d=>[['Pormenores',d.modelo?d.pormenores:''],['Questões processuais',d.processuais,1],['Factos apurados',d.factos,1],[d.modelo?'Conclusão':'Conclusões e regras aplicáveis',d.conclusoes,1],['Regra(s) aplicável(eis)',d.regras],['Decisão',d.texto,1],['Comissão de Protestos',d.juri],['Assinatura',d.modelo?[d.assina,d.cargo].filter(Boolean).join(', '):'']].filter(x=>x[1]).map(([t,x,l])=>{ const I=l?decItens(x):[]; return `<p style="margin:6px 0 2px"><b>${t}</b></p>${I.length>1?`<ol style="margin:0 0 6px;padding-left:22px">${I.map(y=>`<li>${esc(y)}</li>`).join('')}</ol>`:`<p style="white-space:pre-wrap;margin:0 0 6px">${esc(x)}</p>`}`; }).join('');
+/* ---------- Decisão do caso em PDF ----------
+   Mesma disposição da «Case Decision» do Mundial da Juventude de 2026, em português, com os logótipos da ARVS e do clube organizador.
+   As pessoas em prova identificam-se só pelo número de vela. Feito no navegador, a partir da decisão gravada: uma correção muda logo o PDF. */
+const DEC_CARGO='Presidente da Comissão de Protestos';
+const DEC_MES=['JAN','FEV','MAR','ABR','MAI','JUN','JUL','AGO','SET','OUT','NOV','DEZ'], DEC_DIA=['DOM','SEG','TER','QUA','QUI','SEX','SÁB'];
+const decData=iso=>{ const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso||'')); return m?`${+m[3]} ${DEC_MES[m[2]-1]} ${m[1]}`:''; };
+const decItens=t=>String(t||'').split(/\n+/).map(x=>x.replace(/^\s*\d+\s*[.)]\s+/,'').trim()).filter(Boolean);
+/* As letras do PDF só têm os caracteres do português e da Europa ocidental */
+const decLimpa=t=>String(t==null?'':t).replace(/[\u00a0\u2000-\u200a\u202f\t]/g,' ').replace(/[\u200b-\u200f\ufeff\ufe0f]/g,'').replace(/[\u2010-\u2012\u2212]/g,'-').replace(/\u2192/g,'->').replace(/\u2264/g,'<=').replace(/\u2265/g,'>=').replace(/[^\n\x20-\x7e\u00a1-\u00ff\u20ac\u2013\u2014\u2018-\u201a\u201c-\u201e\u2020-\u2022\u2026\u0152\u0153\u0160\u0161\u0178\u017d\u017e]/g,'');
+function decPdf(doc,o0,arvs,clube){
+  const o={}; Object.keys(o0).forEach(k=>o[k]=typeof o0[k]==='string'?decLimpa(o0[k]):o0[k]);
+  const X0=7.7,X1=202.3,XM=120,FIM=274,CIMA=56; let y=61, y0=61, fim=-1;
+  const T=(t,x,yy,s,b,al)=>{ doc.setFont('helvetica',b?'bold':'normal'); doc.setFontSize(s); doc.text(String(t),x,yy,al?{align:al}:undefined); };
+  const L=(a,b,c,d,w)=>{ doc.setLineWidth(w||.3); doc.line(a,b,c,d); };
+  const lados=()=>{ if(y>y0){ L(X0,y0,X0,y); L(X1,y0,X1,y); } };
+  const nova=()=>{ const sec=y===fim; if(!sec) y=FIM; lados(); doc.addPage(); y=y0=CIMA; if(sec) L(X0,y,X1,y,.4); };
+  const cabe=h=>{ if(y+h>FIM) nova(); };
+  const linhas=(t,w,s,b)=>{ doc.setFont('helvetica',b?'bold':'normal'); doc.setFontSize(s); return doc.splitTextToSize(String(t),w); };
+  const risca=()=>{ L(X0,y,X1,y,.4); fim=y; };
+  T('CASO N.º '+o.n+(o.tipo?' · '+o.tipo:''),105,59.4,9,1,'center');
+  risca();
+  const par=(a,b,c,d)=>{ T(a,X0+1,y+4,9,1); const l1=doc.getTextWidth(a), A=linhas(b||'-',XM-X0-l1-4,9); T(c,XM+1,y+4,9,1); const r1=doc.getTextWidth(c), B=linhas(d||'-',X1-XM-r1-4,9), h=Math.max(A.length,B.length)*3.9+2.5;
+    A.forEach((t,i)=>T(t,X0+2+l1,y+4+i*3.9,9)); B.forEach((t,i)=>T(t,XM+2+r1,y+4+i*3.9,9)); L(XM,y,XM,y+h); y+=h; risca(); };
+  par('Classe:',o.classe,'Regata:',o.regata); par(o.prot?'Parte que protesta:':'Parte que pede:',o.parte,o.prot?'Protestado:':'Parte visada:',o.visada);
+  if(o.pormenores!=null){ const t=o.prot?'Pormenores do protesto:':'Pormenores do pedido:'; T(t,X0+1,y+4,9,1); const w=doc.getTextWidth(t)+2, W=X1-X0-3; let prim=true; y+=4;
+    const P=o.pormenores.split(/\n+/).filter(x=>x.trim());
+    P.forEach((par,k)=>{ if(k) y+=3.6; let lin=''; const sai=()=>{ if(y>FIM-1.5){ y-=.01; nova(); y+=4; } T(lin,prim?X0+1+w:X0+1,y,9); prim=false; y+=3.9; lin=''; };
+      par.trim().split(/\s+/).forEach(p=>{ linhas(p,W-w,9).forEach(q=>{ doc.setFont('helvetica','normal'); doc.setFontSize(9); const j=lin?lin+' '+q:q; if(lin&&doc.getTextWidth(j)>(prim?W-w:W)){ sai(); lin=q; } else lin=j; }); }); if(lin) sai(); });
+    if(!P.length) y+=3.9; y-=1.6; risca(); }
+  const lista=(tit,txt)=>{ const I=decItens(txt); cabe(20); T(tit,X0+1,y+4,9,1); y+=I.length?14:7;
+    I.forEach((x,i)=>{ const P=linhas(x,X1-X0-17,9.5), h=P.length*4.9; if(h<150) cabe(h); if(y===CIMA) y+=4.5; T((i+1)+'.',X0+11.5,y,9.5,0,'right'); P.forEach(t=>{ if(y>FIM-1.5){ nova(); y+=4.5; } T(t,X0+14.3,y,9.5); y+=4.9; }); }); y-=.9; risca(); };
+  if(o.processuais!=null) lista('Questões processuais:',o.processuais);
+  lista('Factos apurados:',o.factos);
+  const bloco=(tit,txt,s,fecha)=>{ const I=decItens(txt), P=I.flatMap((x,i)=>linhas((I.length>1?(i+1)+'. ':'')+x,X1-X0-8,s)); cabe(Math.min(9+P.length*4.7,60)); T(tit,X0+1,y+4,9,1); y+=9.3; P.forEach(t=>{ if(y>FIM-1.5){ nova(); y+=4.5; } T(t,X0+4,y,s); y+=4.7; }); if(fecha){ y-=.6; risca(); } };
+  bloco(o.regras!=null?'Conclusão:':'Conclusão e regras aplicáveis:',o.conclusoes,10,1);
+  if(o.regras!=null) bloco('Regra(s) aplicável(eis):',o.regras,9,1);
+  cabe(58); bloco('Decisão:',o.decisao,10.5); bloco('Comissão de Protestos:',o.juri,9); y+=4; risca();
+  cabe(24.5); T('Assinatura:',X0+1,y+8.5,9,1); L(X0+20,y+8.8,X0+92,y+8.8,.25); T(o.emitida?`Decisão emitida: ${decData(o.emitida)}    Hora: ${o.emitida.slice(11,16)}`:'Decisão emitida: ____________    Hora: ______',X0+97,y+8.5,9);
+  if(o.corrigida) T(`Corrigida: ${decData(o.corrigida)}    Hora: ${o.corrigida.slice(11,16)}`,X0+97,y+13.5,9);
+  { const cg=o.cargo||DEC_CARGO, pr=o.assina?o.assina+',  ':''; let s=7; doc.setFont('helvetica','normal'); for(;s>5;s-=.5){ doc.setFontSize(s); if(doc.getTextWidth(pr+cg)<=74) break; }
+    T(pr,X0+20,y+13,s); const px=X0+20+doc.getTextWidth(pr); T(cg,px,y+13,s); L(px,y+13.6,px+doc.getTextWidth(cg),y+13.6,.15); }
+  y+=24.5; risca(); lados();
+  if(y>263) doc.addPage();
+  L(X0,266,X1,266); L(X0,274,X1,274); L(X0,266,X0,274); L(X1,266,X1,274); T('Legenda:',X0+1,269.2,7,1); T('N.º',X0+1,272.8,7,1); T('Número',X0+10,272.8,7);
+  const n=doc.getNumberOfPages(), img=(g,x,yy,W,H,al)=>{ if(!g) return; const k=Math.min(W/g.w,H/g.h), w=g.w*k, h=g.h*k; try{ doc.addImage(g.url,'PNG',al==='r'?x-w:x,yy+(H-h)/2,w,h,undefined,'FAST'); }catch(e){} };
+  for(let i=1;i<=n;i++){ doc.setPage(i); img(arvs,X0,7.5,34,25); img(clube,X1,7.5,34,25,'r');
+    let yt=11; [o.camp,o.etapa].forEach(t=>linhas(t,118,9.5,1).slice(0,2).forEach(x=>{ T(x,105,yt,9.5,1,'center'); yt+=5; })); if(o.marca) T(o.marca,105,yt+3,9,1,'center');
+    L(X0,34.7,X1,34.7,.25); T('Decisão do Caso',105,40.3,11.5,1,'center'); T('Em '+o.em,105,50,9,0,'center');
+    L(X0,277.3,X1,277.3,.25); T('Caso n.º '+o.n,X0,279.6,6); T('Relatório criado em '+o.em,105,279.6,6,0,'center'); T(`Página ${i}/${n}`,X1,279.6,6,0,'right'); img(arvs,clube?102:112,281.3,20,10,'r'); if(clube){ L(105,282,105,291,.15); img(clube,108,281.3,20,10); } }
+  return doc; }
+const decEst=e=>e==='decidido'||e==='invalido';
+async function pedPdf(o){ const st=juriStage(o.stage), c=cls(o.cls), d=new Date(), dd=n=>String(n).padStart(2,'0');
+  const op=Object.assign({},o,{camp:st.prova?st.name:`${NOME_CAMP} ${S.season||''}`, etapa:[st.prova?'':st.name,st.club?clubName(st.club):''].filter(Boolean).join(' · '),
+    em:`${DEC_DIA[d.getDay()]} ${dd(d.getDate())} ${DEC_MES[d.getMonth()]} ${d.getFullYear()} às ${dd(d.getHours())}:${dd(d.getMinutes())}`, classe:c?.name||o.cls, regata:o.race, prot:o.tipo==='protesto', tipo:o.tipo==='protesto'?'':PED_TIPO[o.tipo]||''});
+  try{ const JP=await pdfLib(), [arvs,clube]=await Promise.all([irLogoPng('https://campeonatoalgarve.github.io/velaligeira/logo-arvs.png'),irLogoPng(st.club&&Object.assign({},LOGO_BASE,S.logos||{})[st.club])]);
+    const doc=decPdf(new JP({unit:'mm',format:'a4'}),op,arvs,clube); doc.setProperties({title:`Decisão do caso n.º ${o.n} · ${st.name||''}`});
+    doc.save(`Decisao caso ${o.n} ${String(st.name||'').normalize('NFD').replace(/[^\w -]/g,'').trim()}${o.marca?' rascunho':''}.pdf`); }
+  catch(e){ V.msg=['err','Não foi possível criar o PDF. Verifique a ligação à internet e tente de novo.']; render(); } }
+const decVela=v=>v?'Vela '+v:'';
+/* PDF da Comissão: com o que está escrito no ecrã. Sem publicar, ou com alterações por gravar, sai marcado «RASCUNHO». */
+function pedPdfGest(id){ const p=JURI.full.pedidos.find(x=>x.id===id); if(!p) return; const g=k=>pedVal(p,k), d=p.dec||{}, aberto=(JURI.painel||{})[id]==='dec', novo=aberto||!!d.modelo, a=aberto&&pqModo(p)?pqAuto(p):{curta:g('dec.curta'),velas:g('dec.velas'),regatas:g('dec.regatas')};
+  const pub=decEst(p.estado)&&!Object.keys(JURI.edit[id]||{}).length&&!JURI.use[id];
+  pedPdf({stage:p.stage,n:p.n,tipo:p.tipo,cls:p.cls,race:p.race,parte:p.por?PED_POR[p.por]||p.de.name:decVela(p.de.sail),visada:[...(p.contra||[]).map(x=>decVela(x.sail)),...(p.contraCom?[PED_DEST[p.contraCom]]:[])].join(', '),
+    pormenores:novo?pqPorm(p):null,processuais:novo?g('dec.processuais'):null,factos:g('dec.factos'),conclusoes:g('dec.conclusoes'),regras:novo?g('dec.regras'):null,
+    decisao:g('dec.texto')||(aberto&&pqFrase(p,pqModo(p)))||[a.curta,a.velas,a.regatas].filter(Boolean).join(' · '),juri:aberto?pqJuriTxt(p):g('dec.juri'),assina:aberto?pqAssina(p):g('dec.assina'),cargo:g('dec.cargo'),emitida:pub?d.emitida||'':'',corrigida:pub?d.corrigida||'':'',marca:pub?'':'RASCUNHO, não publicado'}); }
+async function quadroPronto(){ for(let i=0;i<120&&(JURI.busy||!JURI.q);i++){ if(!JURI.busy&&!JURI.q) loadQuadro(); await new Promise(r=>setTimeout(r,500)); } return JURI.q; }
+async function pedPdfPub(id){ let q=JURI.q; if(!q||q.err||!(q.pedidos||[]).some(x=>x.id===id&&x.decTxt)){ V.msg=null; if(!JURI.busy) JURI.q=null; q=await quadroPronto(); }
+  const p=(q&&q.pedidos||[]).find(x=>x.id===id); if(!p||!p.decTxt){ V.msg=['err',q&&!q.err?'Esta decisão já não está publicada.':'Não foi possível ler a decisão. Tente de novo dentro de momentos.']; render(); return; }
+  const d=p.decTxt, m=!!d.modelo; return pedPdf({stage:p.stage,n:p.n,tipo:p.tipo,cls:p.cls,race:p.race,parte:p.por?PED_POR[p.por]:decVela(p.de),visada:[...(p.contra||[]).map(decVela),...(p.contraCom?[PED_DEST[p.contraCom]]:[])].join(', '),
+    pormenores:m?d.pormenores||'':null,processuais:m?d.processuais||'':null,factos:d.factos,conclusoes:d.conclusoes,regras:m?d.regras||'':null,decisao:d.texto||p.dec,juri:d.juri,assina:d.assina,cargo:d.cargo,emitida:d.emitida||'',corrigida:d.corrigida||''}); }
+/* Página aberta pela ligação do e-mail ou do aviso (#decisao-<etapa>-<pedido>) */
+function cardDecisao(st){ if(!V.decId) return ''; const cab=t=>`<div class="card" style="border-left:4px solid #0b5c8a"><h2>${t}</h2>`, fecha='<button class="ghost sm" data-act="decfechar">Fechar</button>';
+  if(!JURI.q){ loadQuadro(); return cab('Decisão da Comissão de Protestos')+'<p class="mute">A carregar…</p></div>'; }
+  const p=(JURI.q.pedidos||[]).find(x=>x.id===V.decId&&x.stage===st.id);
+  if(!p||!p.decTxt) return cab('Decisão da Comissão de Protestos')+(JURI.q.err?'<div class="msg warn">Não foi possível carregar a decisão. <button class="sm" data-act="quadroreload">Tentar de novo</button></div>':'<p>Esta decisão já não está publicada.</p>')+fecha+'</div>';
+  return cab(`Decisão do caso n.º ${p.n}`)+`<p class="note">${esc(PED_TIPO[p.tipo]||p.tipo)} · ${esc(cls(p.cls)?.name||p.cls)}${p.race?' · '+esc(p.race):''} · <b>${esc(p.dec||'')}</b></p><div class="row" style="margin:8px 0 12px"><button class="pri" data-act="pedpdfpub" data-id="${p.id}">Descarregar a decisão em PDF</button>${fecha}</div>${decTxtHtml(p.decTxt)}</div>`; }
 
 
 /* ---------- Penalizações na água (Apêndice P) ----------
@@ -1798,7 +1904,7 @@ function viewEtapas(){
    ${cardSinais(st)}${podeSinal(st)?`<p style="margin:-6px 0 10px"><button class="sm ghost" data-act="sinir">Gerir sinais (içar, arriar, cancelar) →</button></p>`:''}
    ${(()=>{ if(V.etabStage!==st.id){ V.etabStage=st.id; V.etab=V.etabPedido||etabInicial(st); V.etabPedido=null; } const nv=novosQuadro(st);
      return `<div class="tabs etabs" role="tablist" aria-label="Secções da etapa">${[['class','Classificações'],['quadro','Quadro Oficial de Avisos'+(nv&&V.etab!=='quadro'?` · ${nv} novo${nv>1?'s':''}`:'')],['pedidos','Pedidos']].map(([k,n])=>`<button class="tab" role="tab" data-etab="${k}" aria-pressed="${V.etab===k}">${n}</button>`).join('')}</div>`; })()}
-   ${V.etab==='quadro'?`${(()=>{ setTimeout(()=>lidoMarca(st.id),0); return ''; })()}<div class="card noticecard"><h2>Quadro Oficial de Avisos · ${esc(st.name)}</h2>${cardDocsEtapa(st)}<h3 style="margin-top:4px">Avisos</h3>${noticeList(sortedNotices(n=>n.stage===st.id||!n.stage),false)}</div>${cardJuriPublico(st,'quadro')}`
+   ${V.etab==='quadro'?`${(()=>{ setTimeout(()=>lidoMarca(st.id),0); return ''; })()}${cardDecisao(st)}<div class="card noticecard"><h2>Quadro Oficial de Avisos · ${esc(st.name)}</h2>${cardDocsEtapa(st)}<h3 style="margin-top:4px">Avisos</h3>${noticeList(sortedNotices(n=>n.stage===st.id||!n.stage),false)}</div>${cardJuriPublico(st,'quadro')}`
     :V.etab==='pedidos'?cardPedidosEtapa(st)
     :`${clsTabs(V.cls,'data-cls',CL)}${catChips(V.cls)}${T&&podeWa(st.id)?`<p>${waLink(st.id,['Classificações ('+stageStatusTxt(st).toLowerCase()+') disponíveis.'],'resultados','Enviar classificações para o WhatsApp')}</p>`:''}${T?`<div class="notebar"><p class="note">${T.races.length} regatas · ${T.rows.length} ${uns} · ${T.discards} descarte(s).</p>${pdfBtn({logo:lg||'',title:`${nomeEtapa(st)} · ${c.name}${catN?' · '+catN:''}`,sub:`${orgTxt(st)||'Clube a definir'} · ${st.dates||'datas a definir'} · Classificação ${stageStatusTxt(st).toLowerCase()} · ${T.races.length} regatas · ${T.rows.length} ${uns} · ${T.discards} descarte(s)`,file:`${pontua(st)?'Etapa '+nEtapa(st)+' ':''}${st.name} ${c.name} ${catN}`,key:`et:${st.id}:${c.id}:${V.cat}`})}${blwBtn({cls:V.cls,stage:st.id})}</div>${resultTable(V.cls,T,r=>'R'+r.n)}${temposRegatas(V.cls,T)}`:!stageStarted(st)?listaInscritos(st,V.cls):`<div class="empty">${esc((cru&&cru.semGrupo(st.id,V.cat))||st.note||'Sem resultados desta classe nesta etapa.')}</div>`}`}</div></section>`;
 }
@@ -3868,7 +3974,7 @@ document.addEventListener('click', async ev=>{
   if(t.dataset.usrtab){ readUsers(); V.usrTab=t.dataset.usrtab; if(Array.isArray(USERS)) USERS.forEach(u=>delete u._fica); render(); return; }
   if(t.dataset.cat!==undefined&&t.classList.contains('chip')){ V.cat=t.dataset.cat; render(); return; }
   if(t.dataset.rk){ V.rk=t.dataset.rk; render(); return; }
-  if(t.dataset.stage){ V.stage=t.dataset.stage; { const m=(location.hash||'').match(/^#(quadro|pedidos|resultados|sinais)-/); if(m) history.replaceState(null,'',location.pathname+location.search+'#'+m[1]+'-'+V.stage); } render(); return; }
+  if(t.dataset.stage){ V.stage=t.dataset.stage; { const m=(location.hash||'').match(/^#(quadro|pedidos|resultados|sinais|decisao)-/); V.decId=null; if(m) history.replaceState(null,'',location.pathname+location.search+'#'+(m[1]==='decisao'?'quadro':m[1])+'-'+V.stage); } render(); return; }
   if(t.dataset.etab){ if(V.etab==='quadro'&&t.dataset.etab!=='quadro') delete LIDO[V.stage]; V.etab=t.dataset.etab; V.etabStage=V.stage; if(V.etab==='pedidos'){ JURI.sent=null; JURI.rec=null; } const id=V.stage; history.replaceState(null,'',location.pathname+location.search+'#'+({class:'resultados',quadro:'quadro',pedidos:'pedidos'}[V.etab])+'-'+id); render(); return; }
   if(t.dataset.hseason){ V.hseason=+t.dataset.hseason; V.hcls=null; V.hcat=''; render(); return; }
   if(t.dataset.hcls){ V.hcls=t.dataset.hcls; V.hcat=''; render(); return; }
@@ -3979,7 +4085,8 @@ document.addEventListener('click', async ev=>{
   if(a==='pedforcar'){ const id=t.dataset.id, p=JURI.full.pedidos.find(x=>x.id===id); askConfirm(`Assumir a edição? ${p&&p.bloq?p.bloq.nome:'Outro juiz'} está a editar este pedido; o que ainda não gravou fica só no rascunho dele.`,()=>pedBloq(id,'forcar')); return; }
   if(a==='vertrat'){ V.verTrat=!V.verTrat; render(); return; }
   if(a==='pedpdf'){ pedPdfGest(t.dataset.id); return; }
-  if(a==='pedpdfpub'){ pedPdfPub(t.dataset.id); return; }
+  if(a==='pedpdfpub'){ t.disabled=true; pedPdfPub(t.dataset.id).finally(()=>{ t.disabled=false; }); return; }
+  if(a==='decfechar'){ V.decId=null; history.replaceState(null,'',location.pathname+location.search+'#quadro-'+V.stage); render(); return; }
   if(a==='cfgravar'){ await cfGravar(t.dataset.stage,false); return; }
   if(a==='cfapagar'){ await cfGravar(t.dataset.stage,true); return; }
   if(a==='pedenviar'){ await enviarPedido(); return; }
@@ -5247,6 +5354,7 @@ function render(){
   try{ sessionStorage.setItem(SK('ca_pos'),JSON.stringify({stage:V.stage,cls:V.cls,cat:V.cat,etab:V.etab,etabStage:V.etabStage,sec:V.sec,rk:V.rk,hseason:V.hseason,hcls:V.hcls})); }catch(e){}
 }
 function route(){ V.minha=!!V.minhaPend; V.minhaPend=false; const h=(location.hash||'#inicio').slice(1); if(h==='tv'||h.startsWith('tv-')){ V.route='tv'; V.tvStage=h.slice(3); TV.i=0; render(); return; }
+  const md=h.match(/^decisao-(.+)-(p[0-9a-z]+)$/); V.decId=null; if(md&&S.stages.some(s=>s.id===md[1])){ V.route='etapas'; V.stage=V.etabStage=md[1]; V.etab='quadro'; V.decId=md[2]; render(); window.scrollTo(0,0); return; }
   const m=h.match(/^(quadro|pedidos|resultados|sinais)-(.+)$/);
   if(m&&S.stages.some(s=>s.id===m[2])){ V.route='etapas'; V.stage=m[2]; V.etab={quadro:'quadro',pedidos:'pedidos',resultados:'class',sinais:'class'}[m[1]]; V.etabStage=m[2]; render(); window.scrollTo(0,0); return; }
   V.route=['inicio','ranking','etapas','historico','documentos','clubes'].includes(h)?h:'inicio'; render(); window.scrollTo(0,0); }
@@ -5256,7 +5364,7 @@ let POS=null, CA_POS=null; try{ CA_POS=sessionStorage.getItem(SK('ca_pos')); }ca
 route();
 /* Atualizar a página (F5) mantém a etapa, o separador e a classe em que estava (só neste separador do navegador) */
 try{ const p=JSON.parse(CA_POS||'null'), h=(location.hash||'').slice(1);
-  if(p&&!sessionStorage.getItem(SK('ca_view'))){ const espec=/^(quadro|pedidos|resultados|sinais)-/.test(h);
+  if(p&&!sessionStorage.getItem(SK('ca_view'))){ const espec=/^(quadro|pedidos|resultados|sinais|decisao)-/.test(h);
     if(!espec&&p.stage&&S.stages.some(s=>s.id===p.stage)){ V.stage=p.stage; if(p.etab&&p.etabStage===p.stage){ V.etab=p.etab; V.etabStage=p.etabStage; } }
     if(p.cls&&S.classes.some(c=>c.id===p.cls)) V.cls=p.cls;
     if(typeof p.cat==='string') V.cat=p.cat;
@@ -5273,7 +5381,7 @@ if(window.GAS){ CAP.gas=true;
   // Chegadas à mão: «Enter» na caixa da vela faz o mesmo que «+ Acrescentar chegada».
   document.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&ev.target&&ev.target.id==='addSail'){ ev.preventDefault(); document.querySelector('[data-act="addline"]')?.click(); } });
   document.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&ev.target&&(ev.target.id==='gasPass'||ev.target.id==='gasUser')){ ev.preventDefault(); const u=($('#gasUser')||{}).value||'', pw=($('#gasPass')||{}).value||''; if(u.trim()&&pw) gasEntrar(u.trim(),pw); } });
-  try{ const r0=sesLer(); if(r0&&r0.token&&!(r0.modal&&r0.modal!==MOD)){ gasSessao(r0); if(POS){ if(POS.sec) V.sec=POS.sec; if(POS.stage&&S.stages.some(s=>s.id===POS.stage)&&!/^(quadro|pedidos|resultados|sinais)-/.test((location.hash||'').slice(1))){ V.stage=POS.stage; V.jIni=true; } } } }catch(e){}
+  try{ const r0=sesLer(); if(r0&&r0.token&&!(r0.modal&&r0.modal!==MOD)){ gasSessao(r0); if(POS){ if(POS.sec) V.sec=POS.sec; if(POS.stage&&S.stages.some(s=>s.id===POS.stage)&&!/^(quadro|pedidos|resultados|sinais|decisao)-/.test((location.hash||'').slice(1))){ V.stage=POS.stage; V.jIni=true; } } } }catch(e){}
   render();
 }
 (async()=>{ try{ if(!window.claude?.use) return; const d=await claude.use('downloads');
