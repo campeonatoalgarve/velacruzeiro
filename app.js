@@ -2357,7 +2357,7 @@ function secChegadas(semTabs){
    Barco sem rating (pendente): não entra na classificação da prova. */
 const hmsPar = s => { const m=String(s==null?'':s).trim().replace(/h/i,':').match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/); if(!m||+m[1]>23||+m[2]>59||+(m[3]||0)>59) return null; return +m[1]*3600+ +m[2]*60+ +(m[3]||0); };
 const hmsTxt = s => { if(s==null||!isFinite(s)) return ''; const n=Math.round(Math.abs(s)), h=Math.floor(n/3600), m=Math.floor(n%3600/60), x=n%60; return (s<0?'−':'')+h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0'); };
-function ratingDaLinha(E,l){ const e=entryById(E.cls,l.e); let tod=numRat(l.rt&&l.rt.tod!=null?l.rt.tod:e.tod), tot=numRat(l.rt&&l.rt.tot!=null?l.rt.tot:e.tot);
+function ratingDaLinha(E,l){ const q=l.rt&&!l.rtA?l.rt:null, e=ratNoDia(entryById(E.cls,l.e),E.dia||diasEtapa(stage(E.stage)||{})[0]||''); let tod=numRat(q&&q.tod!=null?q.tod:e.tod), tot=numRat(q&&q.tot!=null?q.tot:e.tot); /* rtA: rating posto agora pelo cálculo (acompanha o dia da regata); sem rtA: o gravado, não muda */
   if(tod==null&&tot!=null) tod=600/tot; if(tot==null&&tod!=null) tot=600/tod; return {tod,tot}; }
 function calcTempos(E){
   const T=E.tm; if(MOD!=='cru'||!T||!T.m) return;
@@ -2366,7 +2366,7 @@ function calcTempos(E){
     if(!l.e) return;
     const r=ratingDaLinha(E,l), R=T.m==='tod'?r.tod:r.tot;
     if(R==null){ l.pend=true; return; }
-    if(!l.rt) l.rt={tod:Math.round(r.tod*10)/10,tot:Math.round(r.tot*10000)/10000};
+    if(!l.rt||l.rtA){ l.rtA=true; l.rt={tod:Math.round(r.tod*10)/10,tot:Math.round(r.tot*10000)/10000}; }
     if(l.code&&l.code!=='SCP') return;
     const dm=String(l.ch||'').trim().match(/^\+(\d)\s*(.*)$/), dias=dm?+dm[1]:0, C=hmsPar(dm?dm[2]:l.ch); if(!ok||C==null){ l.semt=true; return; }
     let tr=C-L0+dias*86400; if(!dias&&tr<0) tr+=86400;   /* «+1 06:12:00» = no dia seguinte (provas de mais de 24 h) */
@@ -2580,6 +2580,7 @@ async function vcPedir(){
   V.msg=null; V.propRat=null;
   const st=stage(V.stage), pres=st?(S.present[st.id]||{}):{}, alvo=(S.entries[CLS_ORC]||[]).filter(e=>pres[e.id]&&!e.open);
   if(!alvo.length){ V.verCert={err:'Não há barcos com certificado inscritos nesta etapa.'}; render(); return; }
+  { const m=inscMud(); if(DIRTY||m.ins.size||m.ret.size||CRU_NOVOS.size){ V.verCert={err:'Há alterações por gravar: carregue primeiro em «Gravar inscritos» e depois verifique os certificados.'}; render(); return; } }
   V.verCert={busy:true}; render();
   try{
     const r=JSON.parse(await gasCall('propRatings',CAP.code||'',JSON.stringify(alvo.map(e=>({id:e.id,name:e.name,sail:e.sail||'',marca:e.marca||'',modelo:e.modelo||''})))));
@@ -2588,15 +2589,17 @@ async function vcPedir(){
     const lst=[]; let iguais=0;
     alvo.forEach(e=>{ const p=r.prop.find(x=>x.id===e.id);
       if(!p||!p.sel||p.tipo!=='proprio'){ lst.push({id:e.id,falta:true}); return; }
-      const c=p.sel, dif=[];
+      const c=(p.cand||[]).filter(q=>q.data&&normCru(q.vela)===normCru(p.sel.vela)).reduce((a,q)=>q.data>(a.data||'')?q:a,p.sel), dif=[]; /* do mesmo barco, o certificado mais recente */
+      const muda=!ratIgual(e,c)||(numRat(c.cdl)&&Math.round((numRat(e.cdl)||0)*100)!==Math.round(numRat(c.cdl)*100));
+      const porque=p.aprox||(p.velas||1)>1?(p.avisos||[]).join('; ')||'confirme se é o mesmo barco':e.src==='manual'?'o rating foi posto à mão':e.fonte&&e.fonte.data>(c.data||'')?'o certificado do barco é mais recente do que o dos ficheiros':!c.data?'o certificado não tem data de emissão':'';
       if(f4(e.tot)!==f4(c.tot)) dif.push(`ToT ${e.tot?vir(fRat(e.tot)):'—'} → ${vir(c.tot)}`);
       if(f1(e.tod)!==f1(c.tod)) dif.push(`ToD ${e.tod?vir(fRat(e.tod)):'—'} → ${vir(c.tod)}`);
       if(numRat(c.cdl)&&Math.round((numRat(e.cdl)||0)*100)!==Math.round(numRat(c.cdl)*100)) dif.push(`CDL ${e.cdl?vir(e.cdl):'—'} → ${vir(c.cdl)}`);
       if(c.div){ const sb=String(c.div).toUpperCase()==='S'; if(!!e.sb!==sb) dif.push(sb?'o certificado é Sportboat e o barco não está marcado':'o certificado não é Sportboat e o barco está marcado'); }
       if(!dif.length){ iguais++; return; }
       const ant=e.fonte&&e.fonte.data&&c.data&&e.fonte.data!==c.data?`certificado de ${esc(c.data)} (antes ${esc(e.fonte.data)})`:c.data?`certificado de ${esc(c.data)}`:'';
-      lst.push({id:e.id,sel:c,dif,ant}); });
-    V.verCert={lst,iguais,ano:r.ano,fontes:r.fontes};
+      lst.push({id:e.id,sel:c,dif,ant,auto:!!muda&&!porque,porque:muda?porque:''}); });
+    V.verCert={lst,iguais,ano:r.ano,fontes:r.fontes}; await vcAuto();
   }catch(e){ V.verCert={err:'Não foi possível pedir ao servidor: '+String(e&&e.message||e)}; }
   render();
 }
@@ -2606,13 +2609,14 @@ function vcAplicar(id){
   ratPor(e,ratDoCert(c));
   x.feito=true; DIRTY=true; V.msg=null; V.anc=null; render();
 }
-/* Quem muda o rating: sem mudança de ToT/ToD, ou sem certificado do ano, aplica-se logo; com certificado, o clube pede; a ARVS decide se o barco já correu */
-function vcBotao(x,P){ const e=(S.entries[CLS_ORC]||[]).find(q=>q.id===x.id), b=(a,t)=>`<button class="sm pri" data-act="${a}" data-id="${esc(x.id)}">${t}</button>`; if(!e||ratIgual(e,x.sel)) return b('vercertum','Aplicar');
-  const er=x.err?`<div class="msg err">${esc(x.err)}</div>`:'';
-  if(isAdmin()) return ratRegatas(e.id).length?b('rtcert','Decidir'):b('vercertum','Aplicar');
-  if(!certDoAno(e,P.ano)) return b('vercertum','Aplicar');
-  if(x.ped==='busy') return '<span class="mute">A enviar…</span>'; if(x.ped==='ok'||(RT.l||[]).some(p=>p.id===e.id&&ratIgual(p.novo,x.sel))) return '<span class="badge b-prov">à espera da ARVS</span>';
-  return b('rtpede','Pedir à ARVS')+er; }
+/* Certificados novos do próprio barco: aplica e grava logo. Valem do dia da emissão em diante */
+async function vcAuto(){ const P=V.verCert, L=P.lst.filter(x=>x.auto); if(!L.length) return;
+  const antesE=JSON.stringify(S.entries[CLS_ORC]), antesR=S.races.slice(), tx=[];
+  L.forEach(x=>{ const e=S.entries[CLS_ORC].find(q=>q.id===x.id), a={tot:e.tot,tod:e.tod}; ratPor(e,ratDoCert(x.sel)); x.nr=0;
+    if(!ratIgual(a,e)) ratPorAcertar(e).forEach(r=>{ if(r.status==='confirmada'||!canStage(stage(r.stage))){ x.fica=(x.fica||0)+1; return; } const g=ratEfeitos(e.id,e,[r])[0].l[0]; if(g.manual){ x.fica=(x.fica||0)+1; return; } S.races[S.races.indexOf(r)]=g.n; x.nr++; });
+    x.feito=true; tx.push(`${e.name} ${ratTxt(a)} → ${ratTxt(e)}`); });
+  if(await save('Certificados ORC atualizados: '+tx.join('; '))===false){ S.entries[CLS_ORC]=JSON.parse(antesE); S.races=antesR; V.verCert={err:'Os certificados não foram atualizados e nada mudou. '+((V.msg||[])[1]||'')}; V.msg=null; return; }
+  P.auto=L.length; V.verCert=P; V.msg=null; }
 function vcPanel(){
   const P=V.verCert; if(!P) return '';
   const cab='<div class="card" style="margin-top:12px"><h3>Verificar certificados válidos</h3>', fim='<div class="row" style="margin-top:8px"><button class="ghost" data-act="vercert0">Fechar</button></div></div>';
@@ -2622,10 +2626,10 @@ function vcPanel(){
   const fx=(P.fontes||[]).map(f=>`${esc(f.ficheiro)} (${esc(f.modif)})`).join('; ');
   const lin=P.lst.map(x=>{
     if(x.falta) return `<tr><td><b>${esc(nome(x.id))}</b></td><td colspan="2"><span class="mute">⚠ Não encontrei o certificado deste barco nos ficheiros ORC de ${esc(String(P.ano||''))}. Pode ter caducado, ou estar com outro número de vela ou nome. Confirme no ORC Sailor Services; se já não tiver certificado, desmarque «Certificado» (ARVS).</span></td></tr>`;
-    if(x.feito) return `<tr><td><b>${esc(nome(x.id))}</b></td><td colspan="2"><span class="badge b-conf">Aplicado</span> ${esc(x.dif.join(' · '))}. <span class="mute">Falta «Gravar inscritos».</span></td></tr>`;
-    return `<tr><td><b>${esc(nome(x.id))}</b></td><td>${x.dif.map(d=>`<div>${esc(d)}</div>`).join('')}${x.ant?`<div class="mute pw">${x.ant}</div>`:''}</td><td>${vcBotao(x,P)}</td></tr>`; }).join('');
+    if(x.feito) return `<tr><td><b>${esc(nome(x.id))}</b></td><td colspan="2"><span class="badge b-conf">${x.auto?'Atualizado':'Aplicado'}</span> ${esc(x.dif.join(' · '))}. ${x.auto?`Certificado de ${esc(fmtData(x.sel.data))}: vale desse dia em diante.${x.nr?` ${x.nr} regata(s) recalculada(s).`:''}${x.fica?` <span class="mute">${x.fica} regata(s) depois da emissão ${isAdmin()?'por decidir em «Mudanças de rating»':'ficam para a ARVS'}.</span>`:''}`:'<span class="mute">Falta «Gravar inscritos».</span>'}</td></tr>`;
+    return `<tr><td><b>${esc(nome(x.id))}</b></td><td>${x.dif.map(d=>`<div>${esc(d)}</div>`).join('')}${x.ant?`<div class="mute pw">${x.ant}</div>`:''}</td><td>${x.porque?`<div class="mute pw">Não atualizei: ${esc(x.porque)}.</div>`:''}<button class="sm pri" data-act="vercertum" data-id="${esc(x.id)}">Aplicar</button></td></tr>`; }).join('');
   const res=`${P.iguais} barco(s) em dia${P.lst.length?`; ${P.lst.length} com diferenças ou por confirmar`:''}.`;
-  return cab+`<p class="note">${res} Compara o ToT, o ToD, o CDL e a divisão Sportboat dos barcos com certificado inscritos nesta etapa com os ficheiros ORC (${fx||'Drive'}). Só mostra o que difere. «Aplicar» muda logo o barco (no fim, carregue em «Gravar inscritos»); ${isAdmin()?'«Decidir» aparece nos barcos que já correram':'nos barcos com certificado válido, «Pedir à ARVS» envia a mudança para a ARVS decidir'}. As regatas já corridas guardam o rating desse dia e não mudam.</p>
+  return cab+`<p class="note">${res} Compara o ToT, o ToD, o CDL e a divisão Sportboat dos barcos com certificado inscritos nesta etapa com os ficheiros ORC (${fx||'Drive'}). Os certificados novos são atualizados e gravados logo, e valem a partir do dia da emissão. Os casos com dúvidas ficam com o botão «Aplicar»; depois carregue em «Gravar inscritos». As regatas anteriores à emissão não mudam.</p>
    ${P.lst.length?`<div class="scroll"><table class="prtab"><thead><tr><th>Barco</th><th>Diferenças</th><th>Aplicar</th></tr></thead><tbody>${lin}</tbody></table></div>`:''}`+fim;
 }
 /* Pedidos de associação de barcos sem dono: a ARVS e a conta do clube do barco aceitam ou recusam. */
@@ -2636,18 +2640,22 @@ function cardPedBarcos(){ if(!CAP.code||!(isAdmin()||V.role==='club')) return ''
    <div class="scroll"><table><thead><tr><th>Barco</th><th>Vela</th><th>Clube</th><th>Pedido por</th><th>Quando</th><th></th></tr></thead><tbody>${BP.l.map(b=>b.pedidos.map(x=>`<tr><td><b>${esc(b.name)}</b></td><td>${esc(b.sail)}</td><td>${esc(b.club||'—')}</td><td>${esc(x.nome)}</td><td>${esc(x.em||'')}</td>
      <td style="white-space:nowrap">${b.dono?'<span class="mute">já tem dono</span>':`<button class="sm pri" data-act="bpok" data-id="${esc(b.id)}" data-k="${esc(x.k)}">Aceitar</button>`} <button class="sm ghost" data-act="bpno" data-id="${esc(b.id)}" data-k="${esc(x.k)}">Recusar</button></td></tr>`).join('')).join('')}</tbody></table></div></div>`; }
 /* ---------- Mudança de rating (fase 3) ----------
-   Barco com certificado válido do ano: o clube organizador pede e a ARVS decide. Outros barcos: o clube muda logo e a ARVS vê a mudança se o barco já correu.
-   Decisão da ARVS: 'epoca' (também nas etapas já corridas que escolher), 'diante' (só daí para a frente) ou 'nao'. Até lá vale o rating antigo.
-   Cada regata guarda o rating usado (rt): nada muda sozinho. Os pedidos e as decisões ficam no servidor (ratings_pedidos.json, privado). */
+   Barco com certificado: um certificado novo atualiza-se sozinho em «Verificar certificados válidos» e vale a partir do dia da emissão. As regatas anteriores nunca mudam;
+   as corridas desse dia em diante que tenham usado o antigo recalculam-se (as confirmadas e as de outros clubes ficam para a ARVS). e.ratAnt = ratings anteriores, para regatas antigas lançadas mais tarde.
+   Barco sem certificado (ORC Open): o clube muda logo; se já correu, a ARVS decide: 'epoca' (também nas etapas já corridas que escolher), 'diante' ou 'nao' (repõe).
+   Cada regata guarda o rating usado (rt). As decisões ficam no servidor (ratings_pedidos.json, privado). */
 const RT={l:null,dec:[],busy:false,ab:null,msg:null};
-const RT_ERR={denied:'Sem permissão, ou a sessão expirou.',igual:'O rating pedido é igual ao atual.',rating:'Faltam o ToT e o ToD.',nao:'O barco já não existe.',mudou:'Entretanto entrou outro pedido para este barco: veja a lista.',busy:'O servidor está ocupado. Tente outra vez.',fn:'O servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.'};
+const RT_ERR={denied:'Sem permissão, ou a sessão expirou.',nao:'O barco já não existe.',busy:'O servidor está ocupado. Tente outra vez.',fn:'O servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.'};
 const rtErro=c=>RT_ERR[c]||('Não foi possível ('+(c||'?')+').');
-function rtCarregar(){ if(RT.busy||!CAP.code) return; RT.busy=true; gasCall('ratLista',CAP.code).then(t=>{ const x=JSON.parse(t); RT.l=x.ok?(x.ped||[]):[]; RT.dec=x.ok?(x.dec||[]):[]; }).catch(()=>{ RT.l=[]; }).finally(()=>{ RT.busy=false; render(); }); }
+function rtCarregar(){ if(RT.busy||!CAP.code) return; RT.busy=true; gasCall('ratLista',CAP.code).then(t=>{ const x=JSON.parse(t); RT.dec=x.ok?(x.dec||[]):[]; }).catch(()=>{}).finally(()=>{ RT.l=1; RT.busy=false; render(); }); }
+/* Dia da regata (o que está no editor; sem ele, o 1.º dia da etapa) e dia a partir do qual vale o certificado do barco ('' = sem certificado próprio) */
+const diaRegata=r=>r.dia||diasEtapa(stage(r.stage)||{})[0]||'';
+const certDesde=e=>e&&!e.open&&e.src==='orc'&&e.fonte&&e.fonte.t==='proprio'&&/^\d{4}-\d\d-\d\d$/.test(e.fonte.data||'')?e.fonte.data:'';
+/* Rating do barco num dia: antes da emissão do certificado atual vale o anterior, se o houver */
+function ratNoDia(e,dia){ if(!dia||!certDesde(e)) return e; const L=(e.ratAnt||[]).filter(x=>x&&x.ate&&dia<x.ate).sort((a,b)=>a.ate<b.ate?-1:1); return L.length?{...e,tot:L[0].tot,tod:L[0].tod}:e; }
 const r1=v=>{ const x=numRat(v); return x==null?null:Math.round(x*10)/10; }, r4=v=>{ const x=numRat(v); return x==null?null:Math.round(x*10000)/10000; };
 const ratTxt=x=>`ToT ${r4(x&&x.tot)==null?'—':fRat(r4(x.tot))} · ToD ${r1(x&&x.tod)==null?'—':fRat(r1(x.tod))}`;
 const ratIgual=(a,b)=>r4(a&&a.tot)===r4(b&&b.tot)&&r1(a&&a.tod)===r1(b&&b.tod);
-/* Certificado válido para o ano dos ficheiros ORC (ano = o mais recente no Drive) */
-const certDoAno=(e,ano)=>!e.open&&!(e.fonte&&ano&&(+(e.fonte.ano||String(e.fonte.data||'').slice(0,4))||+ano)<+ano);
 /* Regatas calculadas por tempo corrigido em que o barco entrou */
 const ratRegatas=id=>S.races.filter(r=>r.cls===CLS_ORC&&r.tm&&r.tm.m&&(r.results||[]).some(x=>x.e===id)).sort((a,b)=>stageOrder(a.stage)-stageOrder(b.stage)||a.n-b.n);
 /* A mesma regata com outro rating para um barco (os outros ficam com o que tinham). novo=null: recalcula sem mudar nada */
@@ -2657,56 +2665,55 @@ function ratRecalc(r,id,novo){
   return Object.assign({},r,{results:editorToRace(E).results}); }
 const ratLugares=r=>{ const m={}; let p=0; r.results.filter(x=>!x.code||x.code==='SCP'||x.code==='ZFP').forEach((x,i)=>{ if(!(x.tie&&i)) p=i+1; m[x.e]=p; }); return m; };
 /* Efeito do rating novo em cada etapa já corrida. manual = a ordem gravada não é a do cálculo (alterada à mão): não se mexe */
-function ratEfeitos(id,novo){
-  const G=new Map(); ratRegatas(id).forEach(r=>{ const a=ratLugares(r), base=ratRecalc(r,id,null), o=x=>JSON.stringify(x.results.map(y=>[y.e,!!y.tie,y.code||'']));
+function ratEfeitos(id,novo,R){
+  const G=new Map(); R.forEach(r=>{ const a=ratLugares(r), base=ratRecalc(r,id,null), o=x=>JSON.stringify(x.results.map(y=>[y.e,!!y.tie,y.code||'']));
     const manual=o(base)!==o(r), n=manual?r:ratRecalc(r,id,novo), b=ratLugares(n), g=G.get(r.stage)||{st:stage(r.stage),l:[]};
     g.l.push({r,n,manual,de:a[id],para:b[id],outros:Object.keys(b).filter(k=>k!==id&&a[k]!==b[k]).length}); G.set(r.stage,g); });
   return [...G.values()].map(g=>Object.assign(g,{conf:g.l.some(x=>x.r.status==='confirmada')})); }
 const ratDoCert=c=>({tot:String(c.tot),tod:String(c.tod),src:'orc',open:false,cdl:c.cdl!=null&&c.cdl!==''?String(c.cdl):undefined,sb:c.div?String(c.div).toUpperCase()==='S':undefined,
   fonte:{t:'proprio',passo:c.passo||'',pais:c.pais,ref:c.ref,data:c.data,nome:c.nome,classe:c.classe,ano:c.ano,est:c.est?1:0,...(c.div?{div:String(c.div).toUpperCase()}:{})}});
-function ratPor(e,n){ e.tot=String(n.tot); e.tod=String(n.tod); if(n.src) e.src=n.src; if(typeof n.open==='boolean') e.open=n.open; if(n.fonte) e.fonte=JSON.parse(JSON.stringify(n.fonte)); else delete e.fonte;
+function ratPor(e,n){
+  const d=n.fonte&&n.fonte.t==='proprio'&&n.fonte.data; if(d&&numRat(e.tot)!=null&&numRat(e.tod)!=null&&!ratIgual(e,n)) e.ratAnt=(e.ratAnt||[]).filter(x=>x.ate<d).concat({tot:String(e.tot),tod:String(e.tod),ate:d}).slice(-10);
+  e.tot=String(n.tot); e.tod=String(n.tod); if(n.src) e.src=n.src; if(typeof n.open==='boolean') e.open=n.open; if(n.fonte) e.fonte=JSON.parse(JSON.stringify(n.fonte)); else delete e.fonte;
   if(typeof n.sb==='boolean') e.sb=n.sb; if(n.cdl) e.cdl=String(n.cdl); }
+/* Regatas em que o rating atual devia ter sido usado e não foi: com certificado, só as do dia da emissão em diante */
+const ratPorAcertar=e=>{ const d=certDesde(e); return ratRegatas(e.id).filter(r=>{ const x=r.results.find(y=>y.e===e.id); return x.rt&&!ratIgual(x.rt,e)&&(!d||(diaRegata(r)&&diaRegata(r)>=d)); }); };
 /* Barcos cujo rating atual é diferente do usado em regatas já corridas e sobre os quais a ARVS ainda não decidiu */
-function ratMudados(){ const L=(S.entries[CLS_ORC]||[]), P=new Set((RT.l||[]).map(p=>p.id)), B=(()=>{ try{ return new Map((JSON.parse(BASE_TXT).entries[CLS_ORC]||[]).map(e=>[e.id,e])); }catch(e){ return new Map(); } })();
-  return L.map(e=>{ const g=B.get(e.id); if(!g||P.has(e.id)||r4(g.tot)==null||r1(g.tod)==null) return null; const R=ratRegatas(e.id).filter(r=>{ const x=r.results.find(y=>y.e===e.id); return x.rt&&!ratIgual(x.rt,g); });
-    if(!R.length||RT.dec.some(d=>d.id===e.id&&d.dec!=='nao'&&ratIgual(d,g))) return null; return {e,novo:g,de:R[R.length-1].results.find(y=>y.e===e.id).rt,n:R.length}; }).filter(Boolean); }
+function ratMudados(){ const B=(()=>{ try{ return JSON.parse(BASE_TXT).entries[CLS_ORC]||[]; }catch(e){ return []; } })();
+  return B.map(g=>{ if(r4(g.tot)==null||r1(g.tod)==null) return null; const R=ratPorAcertar(g);
+    if(!R.length||RT.dec.some(d=>d.id===g.id&&d.dec!=='nao'&&ratIgual(d,g))) return null; return {e:g,novo:g,desde:certDesde(g),de:R[R.length-1].results.find(y=>y.e===g.id).rt,R}; }).filter(Boolean); }
 function cardRatings(){
-  if(!CAP.gas||!CAP.code||!(isAdmin()||V.role==='club')) return ''; if(RT.l===null){ rtCarregar(); return ''; }
-  const adm=isAdmin(), ents=S.entries[CLS_ORC]||[], nome=id=>{ const e=ents.find(q=>q.id===id); return e?e.name+(e.sail?' · '+e.sail:''):'?'; }, L=RT.l.filter(p=>ents.some(e=>e.id===p.id)), M=adm?ratMudados():[], A=adm?RT.ab:null;
+  if(!CAP.gas||!CAP.code||!isAdmin()) return ''; if(RT.l===null){ rtCarregar(); return ''; }
+  const ents=S.entries[CLS_ORC]||[], nome=id=>{ const e=ents.find(q=>q.id===id); return e?e.name+(e.sail?' · '+e.sail:''):'?'; }, M=ratMudados().filter(m=>ents.some(e=>e.id===m.e.id)), A=RT.ab;
   const msg=RT.msg?`<div class="msg ${RT.msg[0]}" role="status">${esc(RT.msg[1])}</div>`:'';
-  if(!L.length&&!M.length&&!A) return msg?`<div class="card" style="margin-bottom:12px"><h3>Mudanças de rating</h3>${msg}</div>`:'';
-  const lin=(id,de,novo,quem,bt)=>`<tr><td><b>${esc(nome(id))}</b></td><td>${ratTxt(de)}</td><td>${ratTxt(novo)}${novo.fonte&&novo.fonte.data?`<div class="mute pw">certificado de ${esc(novo.fonte.data)}</div>`:''}</td><td>${quem}</td><td>${bt}</td></tr>`;
-  return `<div class="card" style="margin-bottom:12px"><h3>Mudanças de rating</h3><p class="note">${adm?'Nos pedidos, vale o rating antigo até decidir. As regatas já corridas guardam o rating que foi usado e só mudam se escolher recalculá-las.':'Estes barcos têm certificado válido: a mudança espera pela decisão da ARVS. Até lá vale o rating atual.'}</p>${msg}
-   ${L.length||M.length?`<div class="scroll"><table><thead><tr><th>Barco</th><th>Rating antigo</th><th>Rating novo</th><th>Origem</th><th></th></tr></thead><tbody>
-   ${L.map(p=>{ const e=ents.find(q=>q.id===p.id); return lin(p.id,e,p.novo,`Pedido de ${esc(p.por||p.club||'')}<div class="mute pw">${esc(p.em||'')}</div>`,adm?`<button class="sm pri" data-act="rtabre" data-id="${esc(p.id)}" data-o="ped">Decidir</button>`:'<span class="badge b-prov">à espera da ARVS</span>'); }).join('')}
-   ${M.map(m=>lin(m.e.id,m.de,m.novo,`Já mudado na lista<div class="mute pw">correu ${m.n} regata(s) com o antigo</div>`,`<button class="sm" data-act="rtabre" data-id="${esc(m.e.id)}" data-o="mud">Decidir</button>`)).join('')}</tbody></table></div>`:''}
+  if(!M.length&&!A) return msg?`<div class="card" style="margin-bottom:12px"><h3>Mudanças de rating</h3>${msg}</div>`:'';
+  return `<div class="card" style="margin-bottom:12px"><h3>Mudanças de rating</h3><p class="note">O rating destes barcos mudou e há regatas já corridas com o antigo. Essas regatas ficam como estão até decidir.</p>${msg}
+   ${M.length?`<div class="scroll"><table><thead><tr><th>Barco</th><th>Usado nas regatas</th><th>Rating atual</th><th>Regatas</th><th></th></tr></thead><tbody>
+   ${M.map(m=>`<tr><td><b>${esc(nome(m.e.id))}</b></td><td>${ratTxt(m.de)}</td><td>${ratTxt(m.novo)}<div class="mute pw">${m.desde?`certificado válido desde ${esc(fmtData(m.desde))}`:'sem certificado: mudado na lista'}</div></td><td>${m.R.length}${m.desde?' depois da emissão':''}</td><td><button class="sm pri" data-act="rtabre" data-id="${esc(m.e.id)}">Decidir</button></td></tr>`).join('')}</tbody></table></div>`:''}
    ${A?ratDecisao(A,nome):''}</div>`; }
 function ratDecisao(A,nome){
-  const G=ratEfeitos(A.id,A.novo), op=(v,t,n)=>`<label class="row" style="gap:8px;align-items:flex-start;margin-top:8px"><input type="radio" name="rtdec" data-rtd="${v}" ${A.dec===v?'checked':''}><span><b>${t}</b><br><span class="mute">${n}</span></span></label>`;
+  const G=ratEfeitos(A.id,A.novo,A.R()), op=(v,t,n)=>`<label class="row" style="gap:8px;align-items:flex-start;margin-top:8px"><input type="radio" name="rtdec" data-rtd="${v}" ${A.dec===v?'checked':''}><span><b>${t}</b><br><span class="mute">${n}</span></span></label>`;
   const ef=x=>x.manual?'a ordem foi alterada à mão: não se recalcula':x.de==null&&x.para==null?'sem tempo: não muda':(x.de===x.para?`fica em ${x.para}.º`:`${x.de}.º → <b>${x.para}.º</b>`)+(x.outros?`; mudam mais ${x.outros} barco(s)`:'');
   return `<div class="card" id="rtdec" style="margin-top:12px"><h3>${esc(nome(A.id))}: ${ratTxt(A.de)} → ${ratTxt(A.novo)}</h3>
-   ${G.length?op('epoca','Aplicar a toda a época','O rating novo vale daqui para a frente e nas etapas já corridas que escolher abaixo.'):''}
+   ${op('epoca',A.desde?'Recalcular com o certificado novo':'Aplicar também às regatas já corridas',A.desde?`Só as regatas de ${esc(fmtData(A.desde))} em diante, nas etapas que escolher. As anteriores não mudam.`:'Nas etapas que escolher.')}
    ${A.dec==='epoca'?`<div style="margin:8px 0 0 28px">${G.map(g=>`<label class="row" style="gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" data-rte="${esc(g.st.id)}" ${A.et[g.st.id]?'checked':''} ${g.l.every(x=>x.manual)?'disabled':''}><span><b>${esc(g.st.name)}</b> ${g.conf?'<span class="badge b-conf">confirmada</span>':'<span class="badge b-prov">provisória</span>'}<br><span class="mute">${g.l.map(x=>`R${x.r.n}: ${ef(x)}`).join(' · ')}</span></span></label>`).join('')}<p class="note">As etapas confirmadas só mudam se as assinalar; continuam confirmadas.</p></div>`:''}
-   ${op('diante',G.length?'Aplicar só daqui para a frente':'Aceitar',G.length?'As regatas já corridas ficam como estão.':'O barco ainda não tem regatas por tempo corrigido nesta época.')}
-   ${op('nao',A.o==='mud'?'Não aceitar: repor o rating antigo':'Não aceitar',A.o==='mud'?'O barco volta ao rating usado na última regata.':'O barco fica com o rating atual.')}
+   ${op('diante','Deixar as regatas como estão','O rating atual vale só nas próximas regatas.')}
+   ${A.desde?'':op('nao','Não aceitar: repor o rating antigo','O barco volta ao rating usado na última regata.')}
    <div class="row" style="margin-top:12px"><button class="pri" data-act="rtok" ${A.dec&&!RT.gr?'':'disabled'}>${RT.gr?'A gravar…':'Gravar decisão'}</button><button class="ghost" data-act="rtfecha">Cancelar</button></div></div>`; }
-function ratAbrir(id,novo,o,uid){ const e=(S.entries[CLS_ORC]||[]).find(q=>q.id===id); if(!e) return; const m=o==='mud'?ratMudados().find(x=>x.e.id===id):null; if(o==='mud'&&!m) return;
-  const A={id,o,uid:uid||'',novo:m?m.novo:novo,de:m?m.de:{tot:e.tot,tod:e.tod},dec:'',et:{}}; ratEfeitos(id,A.novo).forEach(g=>{ A.et[g.st.id]=!g.conf&&!g.l.every(x=>x.manual); }); RT.ab=A; RT.msg=null; render(); const d=document.getElementById('rtdec'); if(d) d.scrollIntoView({block:'nearest'}); }
+function ratAbrir(id){ const m=ratMudados().find(x=>x.e.id===id); if(!m) return; const ids=m.R.map(r=>r.id), R=()=>S.races.filter(r=>ids.includes(r.id));
+  const A={id,novo:m.novo,de:m.de,desde:m.desde,R,dec:'',et:{}}; ratEfeitos(id,A.novo,R()).forEach(g=>{ A.et[g.st.id]=!g.conf&&!g.l.every(x=>x.manual); }); RT.ab=A; RT.msg=null; render(); const d=document.getElementById('rtdec'); if(d) d.scrollIntoView({block:'nearest'}); }
 async function ratGravar(){
   const A=RT.ab, e=A&&(S.entries[CLS_ORC]||[]).find(q=>q.id===A.id); if(!A||!A.dec||!e||RT.gr) return;
   const m=inscMud(); if(DIRTY||m.ins.size||m.ret.size||CRU_NOVOS.size){ RT.msg=['err','Há alterações por gravar em Inscritos: carregue primeiro em «Gravar inscritos» e depois decida.']; render(); return; }
   RT.gr=true; const antesE=JSON.stringify(e), antesR=S.races.slice(), etapas=[]; let mudou=false, nr=0;
-  if(A.dec==='epoca') ratEfeitos(A.id,A.novo).forEach(g=>{ if(!A.et[g.st.id]) return; let k=0; g.l.forEach(x=>{ if(x.manual) return; S.races[S.races.indexOf(x.r)]=x.n; k++; }); if(k){ etapas.push(g.st.id); nr+=k; mudou=true; } });
-  if(A.dec!=='nao'&&A.o!=='mud'){ ratPor(e,A.novo); mudou=true; }
-  if(A.dec==='nao'&&A.o==='mud'){ e.tot=String(r4(A.de.tot)); e.tod=String(r1(A.de.tod)); e.src='manual'; delete e.fonte; mudou=true; }
-  const tx=A.dec==='nao'?'não aceite':A.dec==='epoca'?`aplicado a toda a época (${nr} regata(s) recalculada(s))`:'aplicado daqui para a frente';
+  if(A.dec==='epoca') ratEfeitos(A.id,A.novo,A.R()).forEach(g=>{ if(!A.et[g.st.id]) return; let k=0; g.l.forEach(x=>{ if(x.manual) return; S.races[S.races.indexOf(x.r)]=x.n; k++; }); if(k){ etapas.push(g.st.id); nr+=k; mudou=true; } });
+  if(A.dec==='nao'){ e.tot=String(r4(A.de.tot)); e.tod=String(r1(A.de.tod)); e.src='manual'; delete e.fonte; mudou=true; }
+  const tx=A.dec==='nao'?'não aceite, reposto o antigo':A.dec==='epoca'?`${nr} regata(s) recalculada(s)`:'regatas já corridas sem alteração';
   if(mudou){ const ok=await save(`Rating de ${e.name}: ${ratTxt(A.de)} → ${ratTxt(A.novo)}, ${tx} (ARVS)`); if(ok===false){ const x=(S.entries[CLS_ORC]||[]).find(q=>q.id===A.id); if(x){ Object.keys(x).forEach(k=>delete x[k]); Object.assign(x,JSON.parse(antesE)); } S.races=antesR; RT.gr=false; RT.msg=['err','A decisão não foi gravada e nada mudou. '+((V.msg||[])[1]||'')]; render(); return; } }
-  try{ const x=JSON.parse(await gasCall('ratDecidir',CAP.code||'',JSON.stringify({id:A.id,uid:A.uid,dec:A.dec,tot:A.novo.tot,tod:A.novo.tod,de:{tot:A.de.tot,tod:A.de.tod},etapas})));
-    RT.msg=x.ok?['ok',`${e.name}: rating novo ${tx}.`]:['warn',`${e.name}: rating novo ${tx}, mas a decisão não ficou registada na lista. ${rtErro(x.code)}`]; }
-  catch(q){ RT.msg=['warn',`${e.name}: rating novo ${tx}, mas a decisão não ficou registada na lista: ${String(q&&q.message||q)}`]; }
+  try{ const x=JSON.parse(await gasCall('ratDecidir',CAP.code||'',JSON.stringify({id:A.id,dec:A.dec,tot:A.novo.tot,tod:A.novo.tod,de:{tot:A.de.tot,tod:A.de.tod},etapas})));
+    RT.msg=x.ok?['ok',`${e.name}: ${tx}.`]:['warn',`${e.name}: ${tx}, mas a decisão não ficou registada na lista. ${rtErro(x.code)}`]; }
+  catch(q){ RT.msg=['warn',`${e.name}: ${tx}, mas a decisão não ficou registada na lista: ${String(q&&q.message||q)}`]; }
   RT.gr=false; RT.ab=null; RT.l=null; V.verCert=null; V.msg=null; render(); }
-async function ratPedir(id){ const P=V.verCert, x=P&&P.lst&&P.lst.find(q=>q.id===id); if(!x||!x.sel||x.ped) return; readEntryInputs(); lerPresCru(); x.ped='busy'; render();
-  try{ const q=JSON.parse(await gasCall('ratPedir',CAP.code||'',JSON.stringify({id,novo:ratDoCert(x.sel)}))); if(q.ok){ x.ped='ok'; RT.l=null; } else { x.ped=''; x.err=rtErro(q.code); } }catch(e){ x.ped=''; x.err='Sem resposta do servidor: '+String(e&&e.message||e); } render(); }
 document.addEventListener('change',ev=>{ const t=ev.target; if(!RT.ab||!t||!t.dataset||!(t.dataset.rtd||t.dataset.rte)) return; readEntryInputs(); lerPresCru(); if(t.dataset.rtd) RT.ab.dec=t.dataset.rtd; else RT.ab.et[t.dataset.rte]=t.checked; render(); });
 /* A ARVS vê a que conta está associado cada barco (barDonos). */
 const DN={m:null,busy:false};
@@ -4079,9 +4086,7 @@ document.addEventListener('click', async ev=>{
   if(a==='vercert'){ readEntryInputs(); lerPresCru(); await vcPedir(); return; }
   if(a==='vercert0'){ V.verCert=null; render(); return; }
   if(a==='vercertum'){ vcAplicar(t.dataset.id); return; }
-  if(a==='rtpede'){ await ratPedir(t.dataset.id); return; }
-  if(a==='rtcert'){ readEntryInputs(); lerPresCru(); const x=V.verCert&&V.verCert.lst&&V.verCert.lst.find(q=>q.id===t.dataset.id); if(x&&x.sel){ const p=(RT.l||[]).find(q=>q.id===x.id); ratAbrir(x.id,ratDoCert(x.sel),'cert',p&&p.uid); } return; }
-  if(a==='rtabre'){ readEntryInputs(); lerPresCru(); const p=(RT.l||[]).find(q=>q.id===t.dataset.id); if(t.dataset.o==='mud') ratAbrir(t.dataset.id,null,'mud'); else if(p) ratAbrir(p.id,p.novo,'ped',p.uid); return; }
+  if(a==='rtabre'){ readEntryInputs(); lerPresCru(); ratAbrir(t.dataset.id); return; }
   if(a==='rtfecha'){ readEntryInputs(); lerPresCru(); RT.ab=null; render(); return; }
   if(a==='rtok'){ readEntryInputs(); lerPresCru(); await ratGravar(); return; }
   if(a==='mdonos'){ V.msgDonos=V.msgDonos||{assunto:'',texto:'',soPend:false}; render(); return; }
