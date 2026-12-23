@@ -35,7 +35,7 @@ header.top img{height:40px;width:auto;background:#fff;border-radius:6px;padding:
 header.top .brand{font-weight:700;font-size:19px;font-family:"Barlow Semi Condensed",sans-serif;line-height:1.1}
 header.top .brand small{display:block;font-weight:500;font-size:13px;opacity:.85}
 .docsof{margin:6px 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.docsof .docs{margin:0}
-.etabs{margin:8px 0 16px;border-bottom:2px solid var(--line);padding-bottom:8px}.etabs .tab{font-size:16px;font-weight:700}
+.etabs{margin:8px 0 16px;border-bottom:2px solid var(--line);padding-bottom:8px}.etabs .tab{font-size:16px;font-weight:700}.etabs .protbt{background:#c62828;border-color:#c62828;color:#fff}.etabs .protbt:hover{background:#a31f1f;border-color:#a31f1f}.etabs .protbt.cedo{background:transparent;color:var(--bad);border-color:var(--bad)}.pedform{scroll-margin-top:110px}
 header.top a.home{display:flex;align-items:center;gap:14px;color:inherit;text-decoration:none;border-radius:8px}header.top a.home:focus-visible{outline:2px solid #fff;outline-offset:3px}
 nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
 nav a{color:#fff;text-decoration:none;padding:10px 12px;border-radius:8px;font-size:17px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
@@ -170,7 +170,7 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261223e';
+  var VERSAO = '20261223f';
   var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
   var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = appUrl; document.head.appendChild(pl);
   /* Pedido ao servidor do Google com "pedidos de reserva": alguns pedidos ficam pendurados do lado
