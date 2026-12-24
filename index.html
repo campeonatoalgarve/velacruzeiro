@@ -174,10 +174,10 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261224a';
+  var VERSAO = '20261224b';
   var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
   window.APP_NOME = 'Vela Cruzeiro'; window.APP_VERSAO = VERSAO;
-  var am = document.createElement('script'); am.src = 'app-movel.js'; am.async = false; document.head.appendChild(am);   /* app instalável */
+  var am = document.createElement('script'); am.src = 'app-movel.js?v=' + VERSAO; am.async = false; document.head.appendChild(am);   /* app instalável */
   var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = appUrl; document.head.appendChild(pl);
   /* Pedido ao servidor do Google com "pedidos de reserva": alguns pedidos ficam pendurados do lado
      do Google sem nunca chegarem ao script. Se não houver resposta em 4 s, lança outro pedido em

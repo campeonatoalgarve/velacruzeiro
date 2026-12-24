@@ -4,11 +4,15 @@
   var UA = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1), android = /Android/.test(UA);
   var naApp = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   var embutida = false; try { embutida = window.top !== window; } catch (e) { embutida = true; }   // dentro de outra página (iframe) não se instala
-  var nome = window.APP_NOME || 'Campeonato', pedido = null, instalada = false, FECHO = 'ca_app_nao';
+  var nome = window.APP_NOME || 'Campeonato', pedido = null, FECHO = 'ca_app_nao:' + location.pathname, TEM = 'ca_app_sim:' + location.pathname;   // uma marca por app: as duas páginas partilham o localStorage
+  function marca(k, v) { try { if (v) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) {} }
+  function tem(k) { try { return !!localStorage.getItem(k); } catch (e) { return false; } }
+  var instalada = tem(TEM);   // já instalada a partir deste navegador
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
   var css = document.createElement('style');
   css.textContent = '.appinst{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.appinst img{width:52px;height:52px;flex:none}.appinst p{margin:0;flex:1 1 200px}.appinst .row{margin:0}' +
     '.appjan{position:fixed;inset:0;z-index:10000;background:rgba(0,20,40,.6);display:grid;place-items:center;padding:16px}.appjan .card{max-width:420px;width:100%;color:var(--ink);max-height:90vh;overflow:auto}.appjan ol{padding-left:22px;margin:10px 0}.appjan li{margin:8px 0}' +
+    'nav .appbtn{display:inline-flex;align-items:center;gap:7px;background:var(--flag,#f4c20d);border:0;color:#10273a;font:700 16px "Barlow Semi Condensed",Barlow,system-ui,sans-serif;border-radius:20px;min-height:38px;padding:6px 14px;margin:2px 0 2px 6px;white-space:nowrap;cursor:pointer}@media(max-width:760px){nav .appbtn{font-size:15px;padding:5px 11px;gap:5px;margin-left:4px;min-height:36px;align-self:center}}@media(max-width:385px){nav .appbtn .appx{display:none}}nav .appbtn:hover{filter:brightness(1.08)}nav .appbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
     '.appbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:9998;margin:auto;max-width:520px;background:#0a2c48;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 2px 12px rgba(0,0,0,.4);font:500 15px Barlow,sans-serif}.appbar button{flex:none}';
   document.head.appendChild(css);
 
@@ -16,8 +20,8 @@
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {}); });
 
   function redesenha() { if (window.APP_LIGA) APP_LIGA.desenha(); }
-  window.addEventListener('beforeinstallprompt', function (ev) { if (embutida) return; ev.preventDefault(); pedido = ev; redesenha(); });
-  window.addEventListener('appinstalled', function () { instalada = true; pedido = null; redesenha(); });
+  window.addEventListener('beforeinstallprompt', function (ev) { if (embutida) return; ev.preventDefault(); pedido = ev; instalada = false; marca(TEM, false); redesenha(); });   // só acontece quando não está instalada
+  window.addEventListener('appinstalled', function () { instalada = true; pedido = null; marca(TEM, true); document.querySelectorAll('.appbtn,.appconv').forEach(function (x) { x.remove(); }); });
 
   function janela(html) {
     var j = el('<div class="appjan" role="dialog" aria-modal="true"><div class="card">' + html + '</div></div>'), antes = document.activeElement;
@@ -34,21 +38,25 @@
     }
     if (android) return ['Abra o menu do navegador (⋮ ou ≡).', 'Escolha «Instalar app» ou «Adicionar ao ecrã principal».', 'Confirme em «Instalar».'];
     if (/Macintosh/.test(UA) && /Safari/.test(UA) && !/Chrome|Chromium|Edg|Firefox/.test(UA)) return ['No Safari, abra o menu «Ficheiro».', 'Escolha «Adicionar à Dock».'];
-    return ['Abra esta página no Chrome ou no Edge.', 'Na barra do endereço, à direita, carregue no símbolo de instalar (ou no menu, «Instalar»).'];
+    return ['Abra esta página no Chrome ou no Edge.', 'Na barra do endereço, à direita, carregue no símbolo de instalar (ou no menu, «Instalar»).', 'Se já a instalou, abra-a pelo ícone «' + nome + '» no menu do computador.'];
   }
   function instalar() {
     if (pedido) { var p = pedido; pedido = null; p.prompt(); p.userChoice.then(redesenha, redesenha); return; }
     janela('<h2>Instalar a app «' + nome + '»</h2><ol>' + passos().map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ol>' +
       (ios ? '<p class="note">Na app é preciso entrar outra vez com o seu utilizador.</p>' : '') + '<div class="row" style="margin-top:14px"><button type="button" class="pri" data-fecha>Percebi</button></div>');
   }
-  function recusou() { try { return !!localStorage.getItem(FECHO); } catch (e) { return false; } }
-  var pode = function () { return !naApp && !instalada && !embutida; };
+  function recusou() { return tem(FECHO); }
+  var pode = function () { return !naApp && !embutida; };
 
   window.APPM = {
     naApp: naApp,
-    cartao: function () {   // página inicial: só em telemóvel ou tablet, até a pessoa dizer «Agora não»
-      if (!pode() || recusou() || !(ios || android)) return '';
-      return '<section class="band" style="padding-bottom:0"><div class="wrap"><div class="card appinst"><img src="app-192.png" alt=""><p><b>Instale a app «' + nome + '»</b><br><span class="note">Fica com o ícone no telemóvel e abre mesmo com pouca rede.</span></p><div class="row"><button type="button" class="pri" data-app="instalar">Instalar</button><button type="button" class="ghost" data-app="nao">Agora não</button></div></div></div></section>';
+    botao: function () {   // cabeçalho, em todos os separadores
+      if (!pode() || instalada) return '';
+      return '<button type="button" class="appbtn" data-app="instalar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Instalar<span class="appx"> a app</span></span></button>';
+    },
+    cartao: function () {   // página inicial, até a pessoa dizer «Agora não»
+      if (!pode() || instalada || recusou()) return '';
+      return '<section class="band appconv" style="padding-bottom:0"><div class="wrap"><div class="card appinst"><img src="app-192.png" alt=""><p><b>Instale a app «' + nome + '»</b><br><span class="note">' + (ios || android ? 'Fica com o ícone no telemóvel e abre mesmo com pouca rede.' : 'Fica com o ícone no computador e abre numa janela própria.') + '</span></p><div class="row"><button type="button" class="pri" data-app="instalar">Instalar</button><button type="button" class="ghost" data-app="nao">Agora não</button></div></div></div></section>';
     },
     rodape: function () {
       if (naApp) return ' · <button type="button" class="linkbtn" data-app="atualizar">Atualizar</button>';
@@ -58,7 +66,7 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('[data-app]'); if (!b) return; var a = b.getAttribute('data-app');
     if (a === 'instalar') instalar();
-    if (a === 'nao') { try { localStorage.setItem(FECHO, '1'); } catch (e) {} redesenha(); if (!recusou()) b.closest('section').remove(); }
+    if (a === 'nao') { marca(FECHO, true); b.closest('section').remove(); }
     if (a === 'atualizar') location.reload();
   });
 
