@@ -509,7 +509,7 @@ function secTreins(){
    quando o navegador descarta o separador (trocar de aplicação, gravar, voltar). */
 const SES_H=6*3600*1000;
 const SES_CRU='ca_ses_cru'; // sessão com acesso de clube só nos cruzeiros: a página da vela ligeira não a lê
-function sesLer(){ try{ const o=JSON.parse((MOD==='cru'&&localStorage.getItem(SES_CRU))||localStorage.getItem('ca_ses')||'null'); if(!o) return null;
+function sesLer(){ if(window.SEM_REDE) return null; /* sem servidor: só consulta, a sessão fica guardada (index.html) */ try{ const o=JSON.parse((MOD==='cru'&&localStorage.getItem(SES_CRU))||localStorage.getItem('ca_ses')||'null'); if(!o) return null;
     if(o.at&&Date.now()-o.at>SES_H){ sesApagar(); return null; } return o.r||o; }catch(e){ return null; } }
 function sesGrav(r){ try{ const k=MOD==='cru'&&r&&r.cruAcesso?SES_CRU:'ca_ses'; let at=0; try{ at=(JSON.parse(localStorage.getItem(k)||'{}')||{}).at||0; }catch(e){}
     if(!at||Date.now()-at>SES_H) at=Date.now();
@@ -1515,7 +1515,7 @@ function cartaoEtapa(s){ return `<a class="stage" href="#etapas" data-gostage="$
 function viewInicio(){
   return `<section class="hero band"><div class="wrap"><h1>${NOME_CAMP} ${esc(S.season)}</h1>
    <p>${etapas().length===7?'Sete':etapas().length} etapas, de Lagos a Vila Real de Santo António. Classificações publicadas no fim de cada regata, primeiro como provisórias e confirmadas no fim do dia.</p>
-   <div class="coast" id="coast"></div></div></section>${noticeBand()}
+   <div class="coast" id="coast"></div></div></section>${window.APPM?APPM.cartao():''}${noticeBand()}
   <section class="band"><div class="wrap"><h2>Calendário</h2><div class="stages">${S.stages.filter(s=>!s.prova).map(cartaoEtapa).join('')}</div>${S.stages.some(s=>s.prova)?`<h3 style="margin:22px 0 0">Provas fora do ranking</h3><div class="stages" style="margin-top:10px">${S.stages.filter(s=>s.prova).map(cartaoEtapa).join('')}</div>`:''}</div></section>`;
 }
 function descTxt(list,un='regatas'){ const f=list.findIndex(x=>x>0); if(f<0) return 'sem descartes';
@@ -5347,7 +5347,7 @@ function irMapaAbrir(st){
 function render(){
   const r=V.route; document.body.classList.toggle('tv',r==='tv');
   if(r==='tv'){ if(!document.getElementById('tvcss')){ const c=document.createElement('style'); c.id='tvcss'; c.textContent=TV_CSS; document.head.append(c); } $('#root').innerHTML=viewTV(); return; } const v=r==='ranking'?viewRanking():r==='etapas'?viewEtapas():r==='historico'?viewHistorico():r==='documentos'?viewDocumentos():r==='clubes'?viewClubes():viewInicio();
-  $('#root').innerHTML=header()+loginBox()+'<main>'+v+'</main>'+`<footer class="band"><div class="wrap">Associação Regional de Vela do Sul · Campeonato do Algarve ${esc(S.season)}. ${S.updated?'Atualizado: '+esc(new Date(S.updated).toLocaleString('pt-PT')):''}${gasFootLink()}</div></footer>`;
+  $('#root').innerHTML=header()+loginBox()+'<main>'+v+'</main>'+`<footer class="band"><div class="wrap">Associação Regional de Vela do Sul · Campeonato do Algarve ${esc(S.season)}. ${S.updated?'Atualizado: '+esc(new Date(S.updated).toLocaleString('pt-PT')):''}${gasFootLink()}${window.APPM?APPM.rodape():''}</div></footer>`;
   if(V.msg){ let sl=V.near?document.querySelector('.nearmsg[data-near="'+V.near+'"]'):null, ref=null;
     if(!sl&&V.anc){ const b=document.querySelectorAll('[data-act="'+V.anc.a+'"]')[V.anc.i]; if(b&&b.closest('main')){ ref=b.closest('.row')||b; } }
     if(sl||ref){ document.querySelectorAll('main .msg,main .nearmsg2').forEach(m=>{ if((!sl||!sl.contains(m))&&m.textContent===V.msg[1]) m.remove(); });
@@ -5379,6 +5379,11 @@ try{ const sv=JSON.parse(sessionStorage.getItem(SK('ca_view'))||'null'); if(sv){
 if(window.DADOS_FRESCOS){ window.DADOS_FRESCOS.then(t=>{ const aplicar=()=>{ const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){ setTimeout(aplicar,1000); return; }
     try{ const N=JSON.parse(t), H=S.history; Object.keys(S).forEach(k=>delete S[k]); BASE_TXT=JSON.stringify(N); Object.assign(S,N); if(H&&!N.history) S.history=H; OUTRA=partirMod(S); render(); }catch(e){} };
   aplicar(); }).catch(()=>{}); }
+/* App instalada (app-movel.js): voltar a desenhar quando o botão «Instalar» muda; ao voltar à app, sem sessão, ir buscar os dados. Nunca com a pessoa a escrever. */
+const appLivre=()=>{ const a=document.activeElement; return !(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
+window.APP_LIGA={ desenha:()=>{ if(V.route==='inicio'&&appLivre()) render(); },
+  volta:()=>{ const pode=()=>!CAP.code&&!V.pedForm&&['inicio','etapas','ranking','documentos'].includes(V.route)&&!(V.route==='etapas'&&V.etab==='pedidos')&&appLivre();
+    if(pode()) recarregarEstado().then(()=>{ if(pode()) render(); }); } };
 if(window.GAS){ CAP.gas=true;
   CAP.downloads={save:async({filename,data})=>{ const u=URL.createObjectURL(data); const a=document.createElement('a'); a.href=u; a.download=filename; a.target='_blank'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(u); a.remove(); },60000); }};
   // Chegadas à mão: «Enter» na caixa da vela faz o mesmo que «+ Acrescentar chegada».

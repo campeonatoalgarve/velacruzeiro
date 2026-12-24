@@ -6,6 +6,10 @@
 <link rel="icon" type="image/png" href="../velaligeira/favicon.png?v=4">
 <title>Campeonato do Algarve de Vela de Cruzeiro · ARVS</title>
 <meta name="description" content="Classificações, ranking, etapas, avisos e inscrições do Campeonato do Algarve de Vela de Cruzeiro (Associação Regional de Vela do Sul).">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="app-180.png">
+<meta name="apple-mobile-web-app-title" content="Vela Cruzeiro">
+<meta name="theme-color" content="#8c1d2c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style id="css">/* VOICE: oficial e claro, como o quadro de avisos de um clube num dia de regata.
@@ -170,8 +174,10 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261223f';
+  var VERSAO = '20261224a';
   var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
+  window.APP_NOME = 'Vela Cruzeiro'; window.APP_VERSAO = VERSAO;
+  var am = document.createElement('script'); am.src = 'app-movel.js'; am.async = false; document.head.appendChild(am);   /* app instalável */
   var pl = document.createElement('link'); pl.rel = 'preload'; pl.as = 'script'; pl.href = appUrl; document.head.appendChild(pl);
   /* Pedido ao servidor do Google com "pedidos de reserva": alguns pedidos ficam pendurados do lado
      do Google sem nunca chegarem ao script. Se não houver resposta em 4 s, lança outro pedido em
@@ -205,11 +211,14 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function guardarCopia(t) { try { localStorage.setItem('ca_pub', JSON.stringify({ at: Date.now(), t: t })); } catch (e) {} }
   /* Última cópia dos dados públicos guardada neste navegador. Só para quem não tem sessão iniciada
      (quem gere lê sempre os dados do servidor). Os sinais em terra nunca vêm da cópia. */
-  var copia = null;
+  var copia = null, guardada = null;   /* guardada: a mesma cópia, também com sessão iniciada (só se usa quando o servidor não responde) */
+  function lerCopia() { var c = JSON.parse(localStorage.getItem('ca_pub') || 'null');
+    if (c && c.t && Date.now() - c.at < 30 * 864e5) { var d = JSON.parse(c.t); if (d && Array.isArray(d.stages)) { delete d.sinais; return { at: c.at, t: JSON.stringify(d) }; } }
+    return null; }
+  function quando(at) { return new Date(at).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
   try {
     var semSessao = !localStorage.getItem('ca_ses') && !sessionStorage.getItem('ca_ses');
-    var c = semSessao && JSON.parse(localStorage.getItem('ca_pub') || 'null');
-    if (c && c.t && Date.now() - c.at < 30 * 864e5) { var d = JSON.parse(c.t); if (d && Array.isArray(d.stages)) { delete d.sinais; copia = JSON.stringify(d); } }
+    guardada = lerCopia(); if (semSessao && guardada) copia = guardada.t;
   } catch (e) { copia = null; }
   var frescos = pedirGAS('publico');
   frescos.then(guardarCopia, function () {});
@@ -219,7 +228,7 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
     barra.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;background:rgba(20,40,70,.92);color:#fff;font:500 13px Barlow,sans-serif;padding:6px 14px;border-radius:16px;box-shadow:0 2px 8px rgba(0,0,0,.3);pointer-events:none';
     barra.textContent = 'A atualizar os dados…'; document.body.appendChild(barra);
     window.DADOS_FRESCOS = frescos;
-    frescos.then(function () { barra.remove(); }, function () { barra.textContent = 'Sem ligação ao servidor: dados guardados neste dispositivo.'; });
+    frescos.then(function () { barra.remove(); }, function () { barra.textContent = 'Sem ligação ao servidor: dados de ' + quando(guardada.at) + '.'; });
     arrancar(copia);
     return;
   }
@@ -229,6 +238,15 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
     arrancar(t);
   }).catch(function () {
     clearTimeout(aviso);
+    if (guardada) {
+      /* Com sessão iniciada e sem servidor: mostra a última cópia pública, só para consulta (o app.js não abre a sessão; ela fica guardada). */
+      window.SEM_REDE = true;
+      var b = document.createElement('button'); b.type = 'button'; b.id = 'barraDados';
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;margin:auto;max-width:480px;z-index:9999;background:#0a2c48;color:#fff;border:0;font:500 14px Barlow,sans-serif;padding:10px 14px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.3)';
+      b.textContent = 'Sem ligação ao servidor: dados de ' + quando(guardada.at) + ', só para consulta. A sua sessão está guardada. Toque aqui para tentar de novo.';
+      b.onclick = function () { location.reload(); }; document.body.appendChild(b);
+      arrancar(guardada.t); return;
+    }
     erro('Não foi possível carregar os dados. Recarregue a página dentro de momentos.');
   });
 })();
