@@ -1515,7 +1515,7 @@ function cartaoEtapa(s){ return `<a class="stage" href="#etapas" data-gostage="$
 function viewInicio(){
   return `<section class="hero band"><div class="wrap"><h1>${NOME_CAMP} ${esc(S.season)}</h1>
    <p>${etapas().length===7?'Sete':etapas().length} etapas, de Lagos a Vila Real de Santo António. Classificações publicadas no fim de cada regata, primeiro como provisórias e confirmadas no fim do dia.</p>
-   <div class="coast" id="coast"></div></div></section>${window.APPM?APPM.cartao():''}${noticeBand()}
+   <div class="coast" id="coast"></div></div></section>${noticeBand()}
   <section class="band"><div class="wrap"><h2>Calendário</h2><div class="stages">${S.stages.filter(s=>!s.prova).map(cartaoEtapa).join('')}</div>${S.stages.some(s=>s.prova)?`<h3 style="margin:22px 0 0">Provas fora do ranking</h3><div class="stages" style="margin-top:10px">${S.stages.filter(s=>s.prova).map(cartaoEtapa).join('')}</div>`:''}</div></section>`;
 }
 function descTxt(list,un='regatas'){ const f=list.findIndex(x=>x>0); if(f<0) return 'sem descartes';
