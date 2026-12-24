@@ -12,7 +12,7 @@
   var css = document.createElement('style');
   css.textContent = '.appinst{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.appinst img{width:52px;height:52px;flex:none}.appinst p{margin:0;flex:1 1 200px}.appinst .row{margin:0}' +
     '.appjan{position:fixed;inset:0;z-index:10000;background:rgba(0,20,40,.6);display:grid;place-items:center;padding:16px}.appjan .card{max-width:420px;width:100%;color:var(--ink);max-height:90vh;overflow:auto}.appjan ol{padding-left:22px;margin:10px 0}.appjan li{margin:8px 0}' +
-    'nav .appbtn{display:inline-flex;align-items:center;gap:7px;background:var(--flag,#f4c20d);border:0;color:#10273a;font:700 16px "Barlow Semi Condensed",Barlow,system-ui,sans-serif;border-radius:20px;min-height:38px;padding:6px 14px;margin:2px 0 2px 6px;white-space:nowrap;cursor:pointer}@media(max-width:760px){nav .appbtn{font-size:15px;padding:5px 11px;gap:5px;margin-left:4px;min-height:36px;align-self:center}}@media(max-width:385px){nav .appbtn .appx{display:none}}nav .appbtn:hover{filter:brightness(1.08)}nav .appbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
+    'nav .appbtn{display:inline-flex;align-items:center;gap:7px;background:var(--flag,#f4c20d);border:0;color:#10273a;font:700 16px "Barlow Semi Condensed",Barlow,system-ui,sans-serif;border-radius:20px;min-height:38px;padding:6px 14px;margin:2px 0 2px 6px;white-space:nowrap;cursor:pointer}@media(max-width:760px){nav .appbtn{font-size:15px;padding:5px 11px;gap:5px;margin-left:4px;min-height:36px;align-self:center}}nav .appbtn:hover{filter:brightness(1.08)}nav .appbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
     '.appbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:9998;margin:auto;max-width:520px;background:#0a2c48;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 2px 12px rgba(0,0,0,.4);font:500 15px Barlow,sans-serif}.appbar button{flex:none}';
   document.head.appendChild(css);
 
@@ -33,7 +33,7 @@
   }
   function passos() {
     if (ios) {
-      if (/FBAN|FBAV|Instagram|WhatsApp/.test(UA)) return ['Abra esta página no Safari (no menu, «Abrir no Safari» ou «Abrir no navegador»).', 'Depois toque outra vez em «Instalar a app».'];
+      if (/FBAN|FBAV|Instagram|WhatsApp/.test(UA)) return ['Abra esta página no Safari (no menu, «Abrir no Safari» ou «Abrir no navegador»).', 'Depois toque outra vez em «Instalar app».'];
       return ['Toque no botão Partilhar (o quadrado com a seta para cima). Se não o vir, está dentro do menu «···».', 'Escolha «Adicionar ao ecrã principal». Se não aparecer logo, desça na lista ou toque em «Ver mais».', 'Se aparecer a opção «Abrir como app web», deixe-a ligada e toque em «Adicionar».'];
     }
     if (android) return ['Abra o menu do navegador (⋮ ou ≡).', 'Escolha «Instalar app» ou «Adicionar ao ecrã principal».', 'Confirme em «Instalar».'];
@@ -52,15 +52,14 @@
     naApp: naApp,
     botao: function () {   // cabeçalho, em todos os separadores
       if (!pode() || instalada) return '';
-      return '<button type="button" class="appbtn" data-app="instalar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Instalar<span class="appx"> a app</span></span></button>';
+      return '<button type="button" class="appbtn" data-app="instalar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Instalar app</button>';
     },
     cartao: function () {   // página inicial, até a pessoa dizer «Agora não»
       if (!pode() || instalada || recusou()) return '';
       return '<section class="band appconv" style="padding-bottom:0"><div class="wrap"><div class="card appinst"><img src="app-192.png" alt=""><p><b>Instale a app «' + nome + '»</b><br><span class="note">' + (ios || android ? 'Fica com o ícone no telemóvel e abre mesmo com pouca rede.' : 'Fica com o ícone no computador e abre numa janela própria.') + '</span></p><div class="row"><button type="button" class="pri" data-app="instalar">Instalar</button><button type="button" class="ghost" data-app="nao">Agora não</button></div></div></div></section>';
     },
     rodape: function () {
-      if (naApp) return ' · <button type="button" class="linkbtn" data-app="atualizar">Atualizar</button>';
-      return pode() ? ' · <button type="button" class="linkbtn" data-app="instalar">Instalar a app</button>' : '';
+      return naApp ? ' · <button type="button" class="linkbtn" data-app="atualizar">Atualizar</button>' : '';   // instalar: só no cabeçalho e no convite
     }
   };
   document.addEventListener('click', function (ev) {
