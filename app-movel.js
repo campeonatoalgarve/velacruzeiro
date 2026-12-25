@@ -47,10 +47,11 @@
   }
   var pode = function () { return !naApp && !embutida; };
 
+  var TROCA = false;   // barra «Vela Ligeira | Vela Cruzeiro» escondida a pedido do Rui (2026-12-25); pôr true para a mostrar
   window.APPM = {
     naApp: naApp,
     troca: function () {   // barra por cima do cabeçalho, para passar de uma página para a outra: só no navegador, nunca na app
-      if (!pode()) return '';
+      if (!TROCA || !pode()) return '';
       return '<div class="troca" role="navigation" aria-label="Vela Ligeira e Vela Cruzeiro"><div class="wrap">' + [['velaligeira', 'Vela Ligeira', '#1c7fc0'], ['velacruzeiro', 'Vela Cruzeiro', '#d3263c']].map(function (p) {
         return p[1] === nome ? '<span aria-current="true">' + p[1] + '</span>' : '<a href="../' + p[0] + '/" style="--cor:' + p[2] + '">' + p[1] + '</a>'; }).join('') + '</div></div>';
     },
