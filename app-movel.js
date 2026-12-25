@@ -11,6 +11,7 @@
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
   var css = document.createElement('style');
   css.textContent = '.appjan{position:fixed;inset:0;z-index:10000;background:rgba(0,20,40,.6);display:grid;place-items:center;padding:16px}.appjan .card{max-width:420px;width:100%;color:var(--ink);max-height:90vh;overflow:auto}.appjan ol{padding-left:22px;margin:10px 0}.appjan li{margin:8px 0}' +
+    '.troca{background:#071c2c;font:600 15px "Barlow Semi Condensed",Barlow,system-ui,sans-serif}.troca .wrap{display:flex;gap:4px;padding:5px max(5vw,16px) 0}.troca a,.troca span{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:4px 14px;border-radius:9px 9px 0 0;color:#d5e2ec;text-decoration:none;white-space:nowrap}.troca span{background:var(--sea);color:#fff}.troca a::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--cor);box-shadow:0 0 0 1.5px #fff}.troca a:hover{background:rgba(255,255,255,.12);color:#fff;text-decoration:underline}.troca a:focus-visible{outline:3px solid var(--flag,#f4c20d);outline-offset:-3px}@media print{.troca{display:none}}' +
     'nav .appbtn{display:inline-flex;align-items:center;gap:7px;background:var(--flag,#f4c20d);border:0;color:#10273a;font:700 16px "Barlow Semi Condensed",Barlow,system-ui,sans-serif;border-radius:20px;min-height:38px;padding:6px 14px;margin:2px 0 2px 6px;white-space:nowrap;cursor:pointer}@media(max-width:760px){nav .appbtn{font-size:15px;padding:5px 11px;gap:5px;margin-left:4px;min-height:36px;align-self:center}}nav .appbtn:hover{filter:brightness(1.08)}nav .appbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
     '.appbar{position:fixed;left:12px;right:12px;bottom:12px;z-index:9998;margin:auto;max-width:520px;background:#0a2c48;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;box-shadow:0 2px 12px rgba(0,0,0,.4);font:500 15px Barlow,sans-serif}.appbar button{flex:none}';
   document.head.appendChild(css);
@@ -48,6 +49,11 @@
 
   window.APPM = {
     naApp: naApp,
+    troca: function () {   // barra por cima do cabeçalho, para passar de uma página para a outra: só no navegador, nunca na app
+      if (!pode()) return '';
+      return '<div class="troca" role="navigation" aria-label="Vela Ligeira e Vela Cruzeiro"><div class="wrap">' + [['velaligeira', 'Vela Ligeira', '#1c7fc0'], ['velacruzeiro', 'Vela Cruzeiro', '#d3263c']].map(function (p) {
+        return p[1] === nome ? '<span aria-current="true">' + p[1] + '</span>' : '<a href="../' + p[0] + '/" style="--cor:' + p[2] + '">' + p[1] + '</a>'; }).join('') + '</div></div>';
+    },
     botao: function () {   // cabeçalho, em todos os separadores
       if (!pode() || instalada) return '';
       return '<button type="button" class="appbtn" data-app="instalar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Instalar app</button>';
