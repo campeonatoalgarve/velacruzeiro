@@ -34,7 +34,7 @@ window.CRUZEIROS = function (A) {
       const results = [];
       (r.results || []).forEach(x => {
         const chegou = !x.code || x.code === 'SCP' || x.code === 'ZFP';
-        if (chegou && !x.tie) bloco++;
+        if (!x.tie) bloco++; /* também com quem não conta: desclassificado o 1.º de dois empatados, o 2.º não empata com o anterior */
         if (!set.has(x.e)) return;
         if (!chegou) return results.push(x);
         results.push(Object.assign({}, x, { tie: ultimo === bloco })); ultimo = bloco;
