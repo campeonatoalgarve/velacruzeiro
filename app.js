@@ -1153,7 +1153,7 @@ async function pedGravar(id){ V.msg=['warn','A gravar…']; render();
 /* Troca o estado pelo do servidor. Se há alterações por gravar nesta página, junta-as em vez de as apagar (se a época mudou, valem os dados novos). */
 const temPend=()=>{ if(DIRTY||Object.keys(PEND).length||nascPend().length) return true; try{ const b=JSON.parse(BASE_TXT||'{}'), m=meuEstado(); return ['entries','present'].some(k=>JSON.stringify(m[k]||{})!==JSON.stringify(b[k]||{})); }catch(e){ return false; } };
 function trocarEstado(t){ const H=S.history, R=JSON.parse(t), rem=JSON.stringify(R); let N=R; readEntryInputs();
-  if(CAP.code&&(MOD==='cru'?(R.seasonCru||R.season):R.season)===S.season&&temPend()){ N=merge3(JSON.parse(BASE_TXT||'{}'),meuEstado(),R); numLivres(N.races,R.races); N.rev=R.rev; if(R.history) N.history=R.history; }
+  if(CAP.code&&(MOD==='cru'?(R.seasonCru||R.season):R.season)===S.season&&temPend()){ N=merge3(JSON.parse(BASE_TXT||'{}'),meuEstado(),R); numLivres(N.races,R.races); ['cartazes','fotos'].forEach(k=>{ if(R[k]) N[k]=R[k]; else delete N[k]; }); N.rev=R.rev; if(R.history) N.history=R.history; }
   else { PEND={}; ANTES={}; }
   Object.keys(S).forEach(k=>delete S[k]); BASE_TXT=rem; Object.assign(S,N); if(H&&!N.history) S.history=H; OUTRA=partirMod(S); }
 /* Espera pelas gravações em curso e, se outra começar enquanto os dados vêm, pede-os de novo (podiam já estar desatualizados). dentro = chamado pela própria gravação. */
@@ -1357,6 +1357,67 @@ async function docOfEnviar(st,file,meta){
   catch(e){ V.msg=['err','Não publicado: '+String(e&&e.message||e)]; }
   JURI.docbusy=false; render(); }
 
+/* ---------- Fotos de cada prova ----------
+   S.fotos[etapa]={url,at,by}: link do álbum. Só muda por gravarFotos (ARVS e clube organizador). Botão no topo da etapa, no cartão da página inicial e, fechada a época, no Histórico. */
+const FOTOS={busy:false,ok:'',err:'',txt:null,st:''};
+const fotosDe=st=>{ const f=st&&(S.fotos||{})[st.id]; return f&&okUrl(f.url)?f:null; };
+const fotosLk=(url,nome,cl,txt)=>okUrl(url)?`<a class="${cl}" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Fotos de ${esc(nome)} (abre noutra página)">📷 ${txt} ↗</a>`:'';
+const fotosBt=(st,cl,txt)=>{ const f=fotosDe(st); return f?fotosLk(f.url,st.name,cl,txt):''; };
+function cardFotos(st){ if(!podeCartaz(st)) return ''; if(FOTOS.st!==st.id) Object.assign(FOTOS,{ok:'',err:'',txt:null,st:st.id}); const f=fotosDe(st);
+  return `<div class="card fotosed"><h2>Fotos da prova · ${esc(st.name)}</h2><p class="note" style="margin-top:0">Cole o link do álbum (Google Fotos, Facebook, Flickr…). Aparece como botão «Fotos da prova» no topo da página da etapa e no cartão da página inicial. Confirme antes que o álbum está partilhado com qualquer pessoa que tenha o link.</p>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><input id="fotosUrl" type="url" inputmode="url" aria-label="Link do álbum de fotos" value="${esc(FOTOS.txt!=null?FOTOS.txt:f?f.url:'')}" placeholder="https://…" style="flex:1 1 18em;min-width:0"><button class="pri" data-act="fotosgr" ${FOTOS.busy?'disabled':''}>${FOTOS.busy?'A gravar…':'Gravar link'}</button>${f?`<button class="ghost" data-act="fotosdel" ${FOTOS.busy?'disabled':''}>Retirar</button>`:''}</div>
+   ${f?`<p class="note">Gravado ${esc(quandoTxt(f.at))}${f.by?' por '+esc(f.by):''}. ${fotosLk(f.url,st.name,'pdflink','Experimentar o link')}</p>`:''}
+   ${FOTOS.err?`<div class="msg err">${esc(FOTOS.err)}</div>`:FOTOS.ok?`<div class="msg ok">${esc(FOTOS.ok)}</div>`:''}</div>`; }
+const FOTOS_ERR={denied:'só a ARVS e o clube organizador podem mudar este link.',fn:'o servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.',link:'o link tem de começar por https:// e não pode ter espaços.',etapa:'esta etapa já não existe.'};
+async function fotosGravar(st,url){ if(!st||FOTOS.busy) return; url=url.trim(); FOTOS.ok=FOTOS.err=''; FOTOS.txt=url||null;
+  if(url&&!/^[a-z]+:/i.test(url)&&/^[^\s\/]+\.[^\s]+$/.test(url)) FOTOS.txt=url='https://'+url; url=url.replace(/^http:/i,'https:');
+  FOTOS.busy=true; render();
+  try{ const r=JSON.parse(await gasCall('gravarFotos',CAP.code||'',st.id,url)); if(r.ok){ await recarregarEstado(); FOTOS.txt=null; FOTOS.ok=url?'Link gravado. O botão já aparece na etapa.':'Link retirado.'; } else FOTOS.err='Não gravado: '+(FOTOS_ERR[r.code]||r.code); }
+  catch(e){ FOTOS.err='Não gravado: '+String(e&&e.message||e); } FOTOS.busy=false; render(); }
+
+/* ---------- Cartaz de cada prova ----------
+   Imagem ou PDF escolhido na página: reduz-se aqui (1600 píxeis e uma miniatura); a grande fica no Drive e a miniatura vem com os dados. Publicam: ARVS e clube organizador. */
+const CARTAZ={busy:false,ok:'',err:''};
+const cartazDe=st=>st&&(S.cartazes||{})[st.id];
+const podeCartaz=st=>!!CAP.code&&(isAdmin()||(V.role==='club'&&ehOrg(st,V.club)));
+const cartazBt=(st,cl)=>{ const c=cartazDe(st); return c&&/^data:image\/jpeg;base64,/.test(c.mini||'')?`<button type="button" class="cartaz${cl||''}" data-act="cartazver" data-id="${esc(st.id)}" aria-label="Ver o cartaz de ${esc(st.name)} em grande"><img src="${esc(c.mini)}" alt=""></button>`:''; };
+function cartazAbrir(st){ const c=cartazDe(st); if(!c||document.getElementById('cartazCx')) return; const id=encodeURIComponent(c.id), foco=document.activeElement, cx=document.createElement('div');
+  cx.id='cartazCx'; cx.className='cartazcx'; cx.setAttribute('role','dialog'); cx.setAttribute('aria-modal','true'); cx.setAttribute('aria-label','Cartaz de '+st.name);
+  cx.innerHTML=`<div class="cb"><a class="btn" href="https://drive.google.com/uc?export=download&id=${id}" target="_blank" rel="noopener">Descarregar</a><button type="button" class="pri">Fechar ✕</button></div><img alt="Cartaz de ${esc(st.name)}" src="${esc(c.mini)}">`;
+  let fechado=false; const im=cx.querySelector('img'), fecha=()=>{ if(fechado) return; fechado=true; window.removeEventListener('popstate',fecha); document.removeEventListener('keydown',tecla,true); document.body.style.overflow=''; cx.remove(); const b=foco&&foco.isConnected?foco:document.querySelector(`[data-act="cartazver"][data-id="${st.id}"]`); if(b) b.focus({preventScroll:true}); };
+  /* «Voltar» do telemóvel fecha o cartaz em vez de sair da página */
+  const sai=()=>{ if(!fechado&&history.state&&history.state.cartaz) history.back(); setTimeout(fecha,0); };
+  const tecla=ev=>{ if(ev.key==='Escape'){ ev.preventDefault(); ev.stopPropagation(); sai(); } else if(ev.key==='Tab'){ const F=[...cx.querySelectorAll('a,button')]; ev.preventDefault(); F[(F.indexOf(document.activeElement)+(ev.shiftKey?F.length-1:1))%F.length].focus(); } };
+  cx.addEventListener('click',ev=>{ if(!ev.target.closest('a,img')) sai(); }); document.addEventListener('keydown',tecla,true); window.addEventListener('popstate',fecha);
+  document.body.append(cx); document.body.style.overflow='hidden'; history.pushState({cartaz:1},''); cx.querySelector('button').focus({preventScroll:true});
+  /* mostra já a miniatura e troca pela grande quando chegar; se o 1.º endereço do Drive falhar, tenta o 2.º */
+  const U=[`https://lh3.googleusercontent.com/d/${id}=w1600`,`https://drive.google.com/thumbnail?id=${id}&sz=w1600`], tenta=i=>{ if(i>=U.length||fechado) return; const g=new Image(); g.onload=()=>{ im.src=g.src; im.dataset.grande='1'; }; g.onerror=()=>tenta(i+1); g.src=U[i]; }; tenta(0); }
+function cardCartaz(st){ if(!podeCartaz(st)) return ''; const c=cartazDe(st);
+  return `<div class="card cartazed"><h2>Cartaz da prova · ${esc(st.name)}</h2><div class="cartazln">${cartazBt(st,' fl')}<div><p class="note" style="margin-top:0">${c?`Publicado ${esc(quandoTxt(c.at))}${c.by?' por '+esc(c.by):''}. `:''}Aparece na página inicial, no cartão desta prova, e no topo da página da etapa. Quem carregar nele vê-o em grande. Imagem (JPG ou PNG) ou PDF, até 20 MB; do PDF usa-se a 1.ª página.</p>
+   <div class="row"><label class="btn pri" style="cursor:pointer">${CARTAZ.busy?'A publicar…':c?'Trocar o cartaz':'Escolher o cartaz e publicar'}<input type="file" accept="image/*,application/pdf" data-cartaz="1" style="display:none" ${CARTAZ.busy?'disabled':''}></label>${c?`<button class="ghost" data-act="cartazdel" ${CARTAZ.busy?'disabled':''}>Apagar cartaz</button>`:''}</div>
+   ${CARTAZ.err?`<div class="msg err">${esc(CARTAZ.err)}</div>`:CARTAZ.ok?`<div class="msg ok">${esc(CARTAZ.ok)}</div>`:''}</div></div></div>`; }
+async function cartazLer(file){ const b=new Uint8Array(await file.arrayBuffer());
+  if(String.fromCharCode(...b.slice(0,5))==='%PDF-'){
+    if(!window.pdfjsLib) await loadScript(['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js']);
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const pg=await (await pdfjsLib.getDocument({data:b}).promise).getPage(1), v0=pg.getViewport({scale:1}), v=pg.getViewport({scale:1600/Math.max(v0.width,v0.height)}), c=document.createElement('canvas'); c.width=Math.round(v.width); c.height=Math.round(v.height);
+    await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise; return c; }
+  const u=URL.createObjectURL(file); try{ const im=new Image(); im.src=u; await im.decode(); return im; } finally{ setTimeout(()=>URL.revokeObjectURL(u),2000); } }
+/* Reduz em metades, para a miniatura não ficar serrilhada; fundo branco para os PNG transparentes */
+function cartazReduz(o,lado,q){ let w=o.naturalWidth||o.width, h=o.naturalHeight||o.height, s=o; const k=Math.min(1,lado/Math.max(w,h)), W=Math.max(1,Math.round(w*k)), H=Math.max(1,Math.round(h*k));
+  for(;;){ const nw=Math.max(W,Math.round(w/2)), nh=Math.max(H,Math.round(h/2)), c=document.createElement('canvas'); c.width=nw; c.height=nh; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,nw,nh); x.imageSmoothingQuality='high'; x.drawImage(s,0,0,nw,nh); s=c; w=nw; h=nh; if(nw===W&&nh===H) return c.toDataURL('image/jpeg',q); } }
+const CARTAZ_ERR={denied:'Só a ARVS e o clube organizador podem mudar o cartaz.',fn:'O servidor ainda não tem esta função: falta fazer «Implementar» no Apps Script.',tamanho:'A imagem é demasiado grande.',naoimagem:'O ficheiro não é uma imagem.',etapa:'Esta etapa já não existe.'};
+async function cartazEnviar(st,file){ if(!file||CARTAZ.busy) return; CARTAZ.ok=CARTAZ.err='';
+  if(file.size>20*1048576){ CARTAZ.err='O ficheiro tem mais de 20 MB.'; render(); return; }
+  CARTAZ.busy=true; render();
+  try{ let o; try{ o=await cartazLer(file); }catch(e){ throw new Error('não foi possível abrir este ficheiro. Use JPG, PNG ou PDF.'); }
+    const g=cartazReduz(o,1600,.86), m=cartazReduz(o,360,.7), r=JSON.parse(await gasCall('publicarCartaz',CAP.code||'',st.id,g.split(',')[1],m));
+    if(r.ok){ await recarregarEstado(); CARTAZ.ok='Cartaz publicado. Já aparece na página inicial.'; } else CARTAZ.err='Não publicado: '+(CARTAZ_ERR[r.code]||r.code); }
+  catch(e){ CARTAZ.err='Não publicado: '+String(e&&e.message||e); }
+  CARTAZ.busy=false; render(); }
+function cartazApagar(st){ askConfirm(`Apagar o cartaz de ${st.name}? Deixa de aparecer na página (o ficheiro vai para o lixo do Drive).`,async()=>{ CARTAZ.ok=CARTAZ.err=''; CARTAZ.busy=true; render();
+  try{ const r=JSON.parse(await gasCall('apagarCartaz',CAP.code||'',st.id)); if(r.ok){ await recarregarEstado(); CARTAZ.ok='Cartaz apagado.'; } else CARTAZ.err='Não apagado: '+(CARTAZ_ERR[r.code]||r.code); }catch(e){ CARTAZ.err='Não apagado: '+String(e&&e.message||e); } CARTAZ.busy=false; render(); }); }
+
 /* ---------- Sinais em terra (painel «Sinais da CR» no topo da etapa) ----------
    Lista S.sinais = [{id,stage,at,cod,text,by,fim,cls}] (cls = ids das classes; sem cls = todas). Içar = publicar; arriar = marcar o fim. Publicam: ARVS, clube organizador e membros nomeados da CR (PCR/MCR). */
 const SIN_PRE=[['Delta','Sair para a água.'],['AP','Regatas adiadas. Aguardar em terra.'],['AP sobre nº','Regatas adiadas por 1 hora. Aguardar em terra.'],['AP sobre H','Regatas adiadas. Novos sinais em terra em breve.'],['AP sobre A','Regatas adiadas. Não há mais regatas hoje.'],
@@ -1522,9 +1583,9 @@ document.addEventListener('input', ev=>{ const t=ev.target;
   if(t.dataset&&t.dataset.po){ JURI.of=JURI.of||{}; JURI.of[t.dataset.po]=t.value; if(t.dataset.po==='cls') render(); return; }
   if(t.dataset&&(t.dataset.cf==='velas'||t.dataset.cf==='texto')){ JURI.cf[t.dataset.cf]=t.value; return; }
   if(t.dataset&&t.dataset.ped){ const id=t.dataset.ped; (JURI.edit[id]=JURI.edit[id]||{})[t.dataset.f]=t.value; rascAgendar(id); } });
-function cartaoEtapa(s){ return `<a class="stage" href="#etapas" data-gostage="${s.id}"><b>${pontua(s)?nEtapa(s)+'. ':''}${esc(s.name)}</b>
+function cartaoEtapa(s){ const ct=cartazBt(s); return `<div class="stagecx${ct?' tem':''}">${ct}<a class="stage" href="#etapas" data-gostage="${s.id}"><b>${pontua(s)?nEtapa(s)+'. ':''}${esc(s.name)}</b>
    <div class="meta">${esc(orgTxt(s)||'Clube a definir')}</div><div class="meta">${esc(s.dates||'Datas a definir')}</div>
-   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Fora do ranking</span>':s.par?'<span class="badge b-par">PAR Optimist</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':'Ver etapa →'}</span></a>`; }
+   <div class="row" style="margin-top:6px"><span class="badge ${stageStatus(s)}">${esc(stageStatusTxt(s))}</span>${s.prova?'<span class="badge b-par">Fora do ranking</span>':s.par?'<span class="badge b-par">PAR Optimist</span>':''}</div><span class="go">${S.races.some(r=>r.stage===s.id)?'Ver classificações →':'Ver etapa →'}</span></a>${fotosBt(s,'fotoslk','Fotos')}</div>`; }
 function viewInicio(){
   return `<section class="hero band"><div class="wrap"><h1>${NOME_CAMP} ${esc(S.season)}</h1>
    <p>${etapas().length===7?'Sete':etapas().length} etapas, de Lagos a Vila Real de Santo António. Classificações publicadas no fim de cada regata, primeiro como provisórias e confirmadas no fim do dia.</p>
@@ -1916,7 +1977,7 @@ function viewEtapas(){
   return `<section class="band"><div class="wrap"><div class="stagehead"><div class="sh-main"><h1>Etapas</h1>
    <div class="tabs" role="group" aria-label="Etapa">${S.stages.filter(pontua).map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${nEtapa(s)}. ${esc(s.name)}</button>`).join('')}</div>
    ${S.stages.some(s=>s.prova)?`<div class="tabs" role="group" aria-label="Provas fora do ranking" style="margin-top:-4px"><span class="mute" style="align-self:center;font-size:13px">Fora do ranking:</span>${S.stages.filter(s=>s.prova).map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${esc(s.name)}</button>`).join('')}</div>`:''}
-   <p class="note">${esc(orgTxt(st))} · ${esc(st.dates||'datas a definir')} ${st.prova?'· não pontua para o ranking':st.par?'· conta como PAR (Optimist Infantil e Juvenil)':''} · <span class="badge ${stageStatus(st)}">${esc(stageStatusTxt(st))}</span></p></div>${logoBox}</div>${patSiteHtml(st)}
+   <p class="note">${esc(orgTxt(st))} · ${esc(st.dates||'datas a definir')} ${st.prova?'· não pontua para o ranking':st.par?'· conta como PAR (Optimist Infantil e Juvenil)':''} · <span class="badge ${stageStatus(st)}">${esc(stageStatusTxt(st))}</span></p>${fotosDe(st)?`<p style="margin:8px 0 14px">${fotosBt(st,'btn fotosbt','Fotos da prova')}</p>`:''}</div>${cartazBt(st)||logoBox?`<div class="sh-lado">${cartazBt(st,' fl')}${logoBox}</div>`:''}</div>${patSiteHtml(st)}
    ${cardSinais(st)}${podeSinal(st)?`<p style="margin:-6px 0 10px"><button class="sm ghost" data-act="sinir">Gerir sinais (içar, arriar, cancelar) →</button></p>`:''}
    ${(()=>{ if(V.etabStage!==st.id){ V.etabStage=st.id; V.etab=V.etabPedido||etabInicial(st); V.etabPedido=null; } const nv=novosQuadro(st);
      return `<div class="tabs etabs" role="tablist" aria-label="Secções da etapa">${[['class','Classificações'],['quadro','Quadro Oficial de Avisos'+(nv&&V.etab!=='quadro'?` · ${nv} novo${nv>1?'s':''}`:'')],['pedidos','Pedidos']].map(([k,n])=>`<button class="tab" role="tab" data-etab="${k}" aria-pressed="${V.etab===k}">${n}</button>`).join('')}${btnProtestar(st)}</div>`; })()}
@@ -1949,7 +2010,7 @@ function viewHistorico(){
     ${ho.rows.map((r,i)=>`<tr class="${i<3?'top3':''}"><td class="n pos">${i+1}</td><td class="stick big">${esc(r.boat)}</td><td>${esc(r.club)}</td><td>${esc(r.skipper)}</td>${r.cells.map(c=>`<td class="r ${c.disc?'d':''}">${c.disc?'('+fmt(c.v)+')':fmt(c.v)}${(c.code||(c.dnc?'DNC':''))?`<span class="c">${esc(c.code||'DNC')}</span>`:''}</td>`).join('')}<td class="n">${fmt(r.total)}</td><td class="n big">${fmt(r.nett)}</td></tr>`).join('')}</tbody></table></div>`;
   return `<section class="band"><div class="wrap"><h1>Histórico</h1>
    <div class="tabs" role="group" aria-label="Época">${S.history.map((h,i)=>`<button class="tab" data-hseason="${i}" aria-pressed="${i===V.hseason}">${esc(h.season)}</button>`).join('')}</div>
-   <div class="tabs" role="group" aria-label="Classe">${tabs.map(t=>`<button class="tab" data-hcls="${t.id}" aria-pressed="${t.id===V.hcls}">${esc(t.name)}</button>`).join('')}</div>${hchips}${body}</div></section>`;
+   <div class="tabs" role="group" aria-label="Classe">${tabs.map(t=>`<button class="tab" data-hcls="${t.id}" aria-pressed="${t.id===V.hcls}">${esc(t.name)}</button>`).join('')}</div>${H.fotos?`<div class="row" style="gap:8px;flex-wrap:wrap;margin:0 0 12px">${Object.entries(H.fotos).map(([n,u])=>fotosLk(u,n,'btn fotosbt','Fotos · '+esc(n))).join('')}</div>`:''}${hchips}${body}</div></section>`;
 }
 
 /* ---------- área reservada ---------- */
@@ -2917,19 +2978,32 @@ function donoTxt(id){ if(DN.m===null){ if(!DN.busy&&CAP.code){ DN.busy=true; gas
   const d=DN.m[id]; return d?`${esc(d.nome)}<div class="mute" style="font-size:12px">${d.atleta?'atleta':'utilizador'} ${esc(d.user)}</div>`:'<span class="mute">sem conta</span>'; }
 /* Barcos acrescentados em «Inscritos» pelo organizador (ainda por gravar): ficam editáveis nessa linha até gravar */
 const CRU_NOVOS=new Set();
+/* «Pago»: privado, só a ARVS e o clube organizador da prova. Grava-se logo ao marcar, sem precisar de «Gravar». */
+const PG={st:'',m:null,err:'',busy:false};
+const vePago = st => !!CAP.gas&&!!CAP.code&&!!st&&canStage(st);
+function pagoLer(st){ if(PG.tok!==CAP.code){ PG.tok=CAP.code; PG.st=''; } if(PG.st===st.id&&(PG.m||PG.err||PG.busy)) return; PG.st=st.id; PG.m=null; PG.err=''; PG.busy=true; const id=st.id;
+  gasCall('pagosEtapa',CAP.code||'',id).then(t=>{ const r=JSON.parse(t); if(PG.st!==id) return; if(r.ok) PG.m=r.pagos||{}; else PG.err=r.code||'x'; }).catch(()=>{ if(PG.st===id) PG.err='x'; }).finally(()=>{ if(PG.st===id) PG.busy=false; render(); }); }
+const pagoTxt = st => { const P=S.present[st.id]||{}, L=(S.entries[CLS_ORC]||[]).filter(e=>P[e.id]); return `${L.filter(e=>(PG.m||{})[e.id]).length} de ${L.length} inscritos com pagamento`; };
+const pagoQd = p => p?(confFmt(p.at)+(p.by?' · '+p.by:'')):'';
+function pagoTd(e,ins){ const p=(PG.m||{})[e.id]; return `<td style="white-space:nowrap">${PG.m?(ins||p?`<input type="checkbox" data-pago="${e.id}" ${p?'checked':''} aria-label="${esc(e.name)}: pago"> <span class="mute" data-pagoq style="font-size:12px">${esc(pagoQd(p))}</span>${!ins&&p?'<div class="bad" style="font-size:12px">pago, mas não inscrito</div>':''}`:'<span class="mute">—</span>'):'<span class="mute">…</span>'}</td>`; }
+document.addEventListener('change',async ev=>{ const t=ev.target; if(!t||!t.dataset||!t.dataset.pago) return; const id=t.dataset.pago, on=t.checked, st=stage(PG.st), q=t.parentNode.querySelector('[data-pagoq]'); if(!st) return; t.disabled=true; if(q) q.textContent='A gravar…';
+  let erro=''; try{ const r=JSON.parse(await gasCall('gravarPago',CAP.code||'',st.id,id,on)); if(r.ok){ PG.m=PG.m||{}; if(on) PG.m[id]=r.pago; else delete PG.m[id]; } else erro=r.code==='denied'?'sem permissão, ou a sessão expirou':r.code==='fn'?'falta fazer «Implementar» no Apps Script':r.code; }catch(e){ erro='sem ligação'; }
+  const cx=document.querySelector(`[data-pago="${CSS.escape(id)}"]`), qq=cx&&cx.parentNode.querySelector('[data-pagoq]'); if(cx){ cx.disabled=false; cx.checked=!!(PG.m||{})[id]; } if(qq) qq.textContent=erro?'Não gravado: '+erro:pagoQd((PG.m||{})[id]); const c=document.getElementById('pagoConta'); if(c) c.textContent=pagoTxt(st); });
 function secInscritosCru(){
   usaCls(clsCampeonato()); const ents=(S.entries[CLS_ORC]||[]).slice().sort((a,b)=>(CRU_NOVOS.has(b.id)-CRU_NOVOS.has(a.id))||bySailClub(a,b)), gel=false;
   const st=stage(V.stage)||S.stages.filter(s=>!s.prova)[0], pres=st?(S.present[st.id]||{}):{};
   /* rating: a ARVS em todos; o clube organizador desta prova nos barcos inscritos nela, de qualquer clube (regra do servidor) */
   const pr=isAdmin()||(!!st&&canStage(st)), podeRat=e=>isAdmin()||(pr&&!!pres[e.id]);
   if(st&&V.stage!==st.id) V.stage=st.id;
+  const pg=vePago(st); if(pg) pagoLer(st);
   const jaCorre=!!st&&racesOf(CLS_ORC,st.id).length>0, podeInsc=e=>!!st&&(canStage(st)||(canEntry(e)&&!jaCorre&&!CAP.provas));
   const origem=e=>e.src==='manual'?'Manual':e.src==='orc'&&e.fonte?((e.fonte.t==='proprio'||e.fonte.t==='antigo')?`ORC ${esc(e.fonte.pais||'')} ${esc(String(e.fonte.data||'').slice(0,4)||e.fonte.ano||'')}${e.fonte.est?' est.':''}`:e.fonte.t==='equiv'?`Equivalente ${esc(e.fonte.eq||e.fonte.classe||'')} (${esc(e.fonte.pais||'')})`:`Modelo ${esc(e.fonte.nome||'')} (${esc(e.fonte.pais||'')}${e.fonte.ano?' '+esc(String(e.fonte.ano))+(e.fonte.est?' est.':''):''})`):e.open?'ORC Open':'Certificado';
   return `${cardPedBarcos()}${cardRatings()}${st?stageSelect(()=>true):''}${pendTxt()}<p class="note">${ents.length} barco(s) na base. Os dados dos barcos (vela, nome, modelo, timoneiro, ano, CDL, Sportboat) alteram-se em O meu clube → <b>Embarcações</b>; aqui trata-se do que é da prova. ${st&&(isAdmin()||canStage(st))?'Como organizador, pode acrescentar aqui o barco de quem lhe pede a inscrição, mesmo de outro clube («+ Novo barco»): preencha a linha e grave; fica logo inscrito nesta prova.':''} A coluna «Na etapa» marca os barcos inscritos em <b>${st?esc(st.name):'—'}</b>: ficam inscritos em todas as regatas da etapa. Sem certificado ORC válido o barco é «ORC Open»; o rating (ToT e ToD) vale para toda a época. ${pr?(isAdmin()?'Pode inserir o rating à mão; um valor manual sobrepõe-se sempre ao do sistema.':'Como organizador desta prova, pode atribuir o rating (ToT e ToD) aos barcos ORC Open inscritos nela, de qualquer clube: marque primeiro «Na etapa». Nos barcos com certificado válido vale o do certificado e não se altera aqui. Um valor manual sobrepõe-se sempre ao do sistema.'):'O rating só é alterado pela ARVS e pelo clube organizador da prova.'} A vela é facultativa (nem todos os barcos a têm). A marca e o modelo (por exemplo Elan e 333) servem para procurar certificados de barcos iguais. O ano de construção serve para os Clássicos (30 ou mais anos) e o CDL para os grupos CDL.</p>
-   <div class="scroll" data-insc><table><thead><tr><th><span style="display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap">${(()=>{ const ok=ents.filter(podeInsc); return ok.length?`<input type="checkbox" data-presall="1" style="margin:0;padding:0;min-height:0;width:16px;height:16px;flex:none;align-self:center" ${ok.every(e=>pres[e.id])?'checked':''} aria-label="Inscrever ou retirar todos" title="Marcar ou desmarcar todos">`:''; })()}<span>Na etapa</span></span></th><th title="Facultativo">Vela</th><th class="stick">Barco</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th>${isAdmin()?'<th title="Conta a que o barco está associado («Os meus barcos»): só a ARVS vê">Conta</th>':''}<th></th></tr></thead><tbody>
+   ${pg?`<p class="note"><b id="pagoConta">${PG.m?pagoTxt(st):''}</b>${PG.err?' <span class="bad">Não foi possível ler os pagamentos'+(PG.err==='fn'?': falta fazer «Implementar» no Apps Script':'')+'.</span>':''} «Pago» é só para controlo: grava-se logo ao marcar, com a data e quem marcou, e só o clube organizador e a ARVS o veem.</p>`:''}
+   <div class="scroll" data-insc><table><thead><tr><th><span style="display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap">${(()=>{ const ok=ents.filter(podeInsc); return ok.length?`<input type="checkbox" data-presall="1" style="margin:0;padding:0;min-height:0;width:16px;height:16px;flex:none;align-self:center" ${ok.every(e=>pres[e.id])?'checked':''} aria-label="Inscrever ou retirar todos" title="Marcar ou desmarcar todos">`:''; })()}<span>Na etapa</span></span></th>${pg?'<th title="Só o clube organizador e a ARVS veem">Pago</th>':''}<th title="Facultativo">Vela</th><th class="stick">Barco</th><th>Marca</th><th>Modelo</th><th>Timoneiro</th><th>Clube</th><th>Ano</th><th>CDL</th><th title="Cumpre os requisitos ORC Sportboat">Sportboat</th><th title="Com certificado ORC válido">Certificado</th><th>ToT</th><th>ToD</th><th>Origem</th>${isAdmin()?'<th title="Conta a que o barco está associado («Os meus barcos»): só a ARVS vê">Conta</th>':''}<th></th></tr></thead><tbody>
    ${ents.map(e=>{ const er=podeRat(e)&&(isAdmin()||!!e.open), nv=CRU_NOVOS.has(e.id), v=(f,w)=>nv?`<input style="width:${w||'8em'}" data-ent="${e.id}" data-f="${f}" value="${esc(e[f]==null?'':e[f])}" aria-label="${f}">`:esc(e[f]||''); /* com certificado válido o rating é o do certificado: só a ARVS o corrige */
      const rt=(f)=>er?`<input class="small" data-ent="${e.id}" data-f="${f}" data-orig="${esc(fRat(e[f]))}" value="${esc(fRat(e[f]))}" inputmode="decimal">`:esc(fRat(e[f]))||'<span class="mute">—</span>';
-     return `<tr><td><input type="checkbox" data-pres="${e.id}" ${pres[e.id]?'checked':''} ${podeInsc(e)?'':`disabled title="${canEntry(e)&&jaCorre?'Esta prova já tem regatas: só o clube organizador altera as inscrições':'Só o clube do barco, o clube organizador ou a ARVS'}"`} aria-label="inscrito na etapa"></td>
+     return `<tr><td><input type="checkbox" data-pres="${e.id}" ${pres[e.id]?'checked':''} ${podeInsc(e)?'':`disabled title="${canEntry(e)&&jaCorre?'Esta prova já tem regatas: só o clube organizador altera as inscrições':'Só o clube do barco, o clube organizador ou a ARVS'}"`} aria-label="inscrito na etapa"></td>${pg?pagoTd(e,!!pres[e.id]):''}
      <td>${v('sail','5em')}</td><td class="stick">${nv?v('name','12em'):`<b>${v('name')}</b>`}</td><td>${v('marca')}</td><td>${v('modelo')}</td><td>${v('skipper','11em')}</td>
      <td>${nv?`<select data-ent="${e.id}" data-f="club" aria-label="Clube do barco"><option value="" ${e.club?'':'selected'}>— sem clube —</option>${S.clubs.filter(k=>k.code!=='ARVS').map(k=>`<option value="${k.code}" ${k.code===e.club?'selected':''}>${esc(k.code)}</option>`).join('')}</select>`:esc(e.club||'—')}</td>
      <td>${v('anoC','4.5em')}</td><td>${nv?v('cdl','4.5em'):esc(String(e.cdl==null?'':e.cdl).replace('.',','))}</td>
@@ -3653,7 +3727,7 @@ function merge3(b,l,r){
     const S_=a=>new Set((a||[]).map(String)), bs=S_(b), ls=S_(l), rem=new Set([...bs].filter(x=>!ls.has(x)));
     const out=(r||[]).filter(x=>!rem.has(String(x))); (l||[]).forEach(x=>{ if(!bs.has(String(x))&&!out.some(y=>String(y)===String(x))) out.push(x); }); return out; }
   return l; }
-const semPrivados=function(k,v){ return k==='_nasc'||k==='nasc'||(k==='history'&&this===S)?undefined:v; };
+const semPrivados=function(k,v){ return k==='_nasc'||k==='nasc'||((k==='history'||k==='cartazes'||k==='fotos')&&this===S)?undefined:v; };
 /* Cruzeiros: junta à mensagem «Gravado» quantos avisos de inscrição seguiram por e-mail e que barcos ficaram sem aviso */
 function avisosMsg(a,sem){ if(sem&&!(a&&a.sem)&&V.msg){ V.msg=['warn',V.msg[1]+' Atenção: o servidor ainda não tem a opção de gravar sem avisar (falta fazer «Implementar»); os e-mails podem ter seguido.']; }
   if(!a||!V.msg) return; let t=V.msg[1];
@@ -3703,7 +3777,7 @@ async function saveGas1(semMail){
       V.msg=['warn','Outra pessoa gravou ao mesmo tempo. A juntar as alterações…']; render();
       const remoto=JSON.parse(await pedirAPI('publico',true)); delete remoto.history;
       if((MOD==='cru'?(remoto.seasonCru||remoto.season):remoto.season)!==S.season){ V.msg=['err','A época mudou entretanto: as alterações não foram gravadas. Atualize a página.']; render(); return false; }
-      readEntryInputs(); const junto=merge3(JSON.parse(BASE_TXT||'{}'), meuEstado(), remoto); numLivres(junto.races,remoto.races);   // o estado de agora, não o que foi enviado: pode ter mudado entretanto
+      readEntryInputs(); const junto=merge3(JSON.parse(BASE_TXT||'{}'), meuEstado(), remoto); numLivres(junto.races,remoto.races); ['cartazes','fotos'].forEach(k=>{ if(remoto[k]) junto[k]=remoto[k]; else delete junto[k]; });   // o estado de agora, não o que foi enviado: pode ter mudado entretanto
       const H=S.history; Object.keys(S).forEach(k=>delete S[k]); Object.assign(S,junto); if(H) S.history=H; OUTRA=partirMod(S);
       S.rev=remoto.rev; BASE_TXT=JSON.stringify(remoto);
     }
@@ -3869,7 +3943,7 @@ function secDocsDaEtapa(filt,semTabs){
   if(!list.some(s=>s.id===V.stage)) V.stage=list[0].id;
   const st=stage(V.stage);
   return `${semTabs?'':`<div class="tabs" role="group" aria-label="Etapa">${list.map(s=>`<button class="tab" data-stage="${s.id}" aria-pressed="${s.id===V.stage}">${esc(s.name)}</button>`).join('')}</div>`}
-   <div class="card"><h2>Documentos da etapa · ${esc(st.name)}</h2>${cardDocsEtapa(st)||'<p class="mute">Ainda não há documentos nesta etapa.</p>'}</div>`;
+   ${cardCartaz(st)}${cardFotos(st)}<div class="card"><h2>Documentos da etapa · ${esc(st.name)}</h2>${cardDocsEtapa(st)||'<p class="mute">Ainda não há documentos nesta etapa.</p>'}</div>`;
 }
 async function docOpen(id,btn){
   const st=stage(V.stage), w=window.open('','_blank'); const label=btn.textContent; btn.disabled=true; btn.textContent='A abrir…';
@@ -4021,7 +4095,7 @@ document.addEventListener('click', async ev=>{
   if(t.dataset.sec){ V.sec=t.dataset.sec; V.msg=null; V.editor=null; render(); return; }
   const a=t.dataset.act; if(!a) return; const E=V.editor;
   { const L=[...document.querySelectorAll('[data-act="'+a+'"]')]; V.anc={a,i:L.indexOf(t)}; V.near=V.near&&/^(conf|slist)/.test(V.near)&&(a==='confok'||a==='saveslist')?V.near:null;
-    clearTimeout(window._procT); window._procT=setTimeout(()=>{ if(t.isConnected&&!t.disabled&&!t.nextElementSibling?.classList?.contains('procmsg')&&!/^(avc)/.test(a)){ const sp=document.createElement('span'); sp.className='note procmsg'; sp.style.margin='0 0 0 8px'; sp.textContent='A processar…'; t.after(sp); } },500); }
+    clearTimeout(window._procT); window._procT=setTimeout(()=>{ if(t.isConnected&&!t.disabled&&!t.nextElementSibling?.classList?.contains('procmsg')&&!/^(avc|cartazver)/.test(a)){ const sp=document.createElement('span'); sp.className='note procmsg'; sp.style.margin='0 0 0 8px'; sp.textContent='A processar…'; t.after(sp); } },500); }
   if(a.startsWith('avc')){ avcClick(a,t); return; }
   if(a.startsWith('adr')){ adrClick(a,t); return; }
   if(a.startsWith('pat')){ patClick(a,t); return; }
@@ -4117,6 +4191,10 @@ document.addEventListener('click', async ev=>{
   if(a==='barco+'||a==='barco-'){ const f=t.dataset.px==='po'?(JURI.of=JURI.of||{}):JURI.form; f.barcos=pedLinhas(f).map(b=>({...b}));
     if(a==='barco+') f.barcos.push({sail:'',cls:''}); else f.barcos.splice(+t.dataset.i,1); render(); return; }
   if(a==='pedofenviar'){ await enviarOficial(); return; }
+  if(a==='cartazver'){ cartazAbrir(stage(t.dataset.id)); return; }
+  if(a==='fotosgr'){ const v=$('#fotosUrl').value; if(!v.trim()){ FOTOS.ok=''; FOTOS.err='Cole primeiro o link.'; render(); return; } await fotosGravar(stage(V.stage),v); return; }
+  if(a==='fotosdel'){ const st=stage(V.stage); askConfirm(`Retirar o link das fotos de ${st.name}?`,()=>fotosGravar(st,'')); return; }
+  if(a==='cartazdel'){ cartazApagar(stage(V.stage)); return; }
   if(a==='diagabrir'){ diagAbrir(); return; }
   if(a==='diagtirar'){ diagTexto(''); JURI.diag=JURI.diagR=null; JURI.aerr=''; render(); return; }
   if(a==='anexoslimpar'){ JURI.anexos=[]; JURI.aerr=''; render(); return; }
@@ -4337,6 +4415,7 @@ document.addEventListener('click', async ev=>{
 document.addEventListener('change', ev=>{
   const t=ev.target;
   if((t.id==='photoIn'||t.id==='photoCam')&&t.files?.[0]){ readPhoto(t.files[0]); return; }
+  if(t.dataset&&t.dataset.cartaz&&t.files?.[0]){ cartazEnviar(stage(V.stage),t.files[0]); return; }
   if(t.dataset&&t.dataset.docnew&&t.files?.[0]){ const st=stage(V.stage); const f=JURI.docf||{}; docOfEnviar(st,t.files[0],{type:f.type||(!isAdmin()&&!isJuizDe(st)?'Anúncio de Regata':docsEtapa(st).some(d=>d.type==='Instruções de Regata')?'Aditamento':'Instruções de Regata'),title:f.title||''}); return; }
   if(t.dataset&&t.dataset.docrep&&t.files?.[0]){ docOfEnviar(stage(V.stage),t.files[0],{replaceId:t.dataset.docrep}); return; }
   if(t.dataset.usr&&t.dataset.f==='ac'){ usrAcMudou(t); return; }

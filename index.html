@@ -60,6 +60,16 @@ nav a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visibl
 .mapstage{cursor:pointer}.mapstage:hover .ring,.mapstage:focus-visible .ring{stroke:#f4c20d;stroke-width:3}
 .stage b{font-family:"Barlow Semi Condensed",sans-serif;font-size:19px;display:block}
 .stage .meta{color:var(--mute);font-size:14px}
+.stagecx{position:relative;display:grid}.stagecx.tem>.stage{padding-right:88px;min-height:118px;box-sizing:border-box}.stagecx:has(>.fotoslk)>.stage{padding-bottom:54px}.stagecx.tem .go{white-space:nowrap}
+.cartaz{position:absolute;z-index:1;right:10px;top:12px;width:68px;padding:0;border:0;background:none;box-shadow:none;cursor:zoom-in;line-height:0;min-height:0;text-align:right}
+.cartaz img{max-width:100%;max-height:96px;border-radius:5px;box-shadow:0 1px 6px rgba(0,0,0,.35);transition:transform .15s}.cartaz:hover img{transform:scale(1.03)}.cartaz:focus-visible{outline:3px solid var(--flag);outline-offset:3px;border-radius:7px}
+.cartaz.fl{position:static;flex:0 0 auto;width:auto}.cartaz.fl img{max-width:150px;max-height:150px}.sh-lado{display:flex;gap:18px;align-items:center;flex:0 0 auto}
+.cartazed,.fotosed{margin-bottom:18px}.fotosbt{display:inline-flex;align-items:center;text-decoration:none;color:var(--sea2)}.fotoslk{position:absolute;left:14px;bottom:10px;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;text-decoration:none;color:var(--sea2)}.fotoslk:hover,.fotosbt:hover{text-decoration:underline}
+.cartazln{display:flex;gap:18px;align-items:flex-start}.cartazln>div{flex:1;min-width:0}
+.cartazcx{position:fixed;inset:0;z-index:1000;background:rgba(3,20,11,.93);display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;cursor:zoom-out}
+.cartazcx .cb{display:flex;gap:10px;align-self:flex-end;flex:0 0 auto}.cartazcx img{flex:1 1 auto;min-height:0;max-width:100%;object-fit:contain;cursor:default}
+@media (prefers-reduced-motion:reduce){.cartaz img{transition:none}.cartaz:hover img{transform:none}}
+@media (max-width:640px){.stagecx.tem>.stage{padding-right:104px}.cartaz{width:84px}.cartaz img{max-height:112px}.sh-lado{flex-direction:column;gap:8px}.cartaz.fl img{max-width:64px;max-height:92px}}
 .badge{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;white-space:nowrap}
 .b-prov{background:var(--warnBg);color:var(--warn)}.b-conf{background:var(--okBg);color:var(--ok)}.b-none{background:var(--soft);color:var(--mute);border:1px solid var(--line)}
 .b-par{background:var(--flag);color:#3a2c00}
@@ -175,7 +185,7 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261229f';
+  var VERSAO = '20261230a';
   var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
   window.APP_NOME = 'Vela Cruzeiro'; window.APP_VERSAO = VERSAO;
   var am = document.createElement('script'); am.src = 'app-movel.js?v=' + VERSAO; am.async = false; document.head.appendChild(am);   /* app instalável */
