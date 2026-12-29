@@ -1814,11 +1814,13 @@ function viewRanking(){
 }
 /* ---------- Inscritos por etapa: todos os inscritos da época (e os novos), menos os retirados pelos treinadores ---------- */
 const stageStarted = st => S.races.some(r=>r.stage===st.id);
-function nextStage(){ const L=etapas(), i=L.findIndex(st=>!stageStarted(st)); if(i<0) return null;
+/* Etapa que já passou: mais de 2 dias depois do último dia de regatas (o mesmo prazo do servidor). Anulada, de teste ou por confirmar, não prende as seguintes. */
+function etapaPassou(st){ const D=diasEtapa(st).sort(), u=D[D.length-1]; if(!u) return false; const d=new Date(u+'T12:00'); d.setDate(d.getDate()+2); return hojeISO()>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function nextStage(){ const L=etapas(), i=L.findIndex(st=>!stageStarted(st)&&!etapaPassou(st)); if(i<0) return null;
   const prev=L.slice(0,i).filter(stageStarted); const last=prev[prev.length-1];
-  if(last&&!S.races.filter(r=>r.stage===last.id).every(r=>r.status==='confirmada')) return null; return L[i]; }
+  if(last&&!etapaPassou(last)&&!S.races.filter(r=>r.stage===last.id).every(r=>r.status==='confirmada')) return null; return L[i]; }
 /* Inscrições abertas: a etapa seguinte do campeonato e as provas fora do ranking ainda por começar. */
-const abertas = () => [nextStage(), ...S.stages.filter(st=>st.prova&&!stageStarted(st))].filter(Boolean);
+const abertas = () => [nextStage(), ...S.stages.filter(st=>st.prova&&!stageStarted(st)&&!etapaPassou(st))].filter(Boolean);
 const slStage = () => { const L=abertas(); return L.find(x=>x.id===V.slStage)||L[0]||null; };
 const isOut = (stId,eid) => !!((S.out||{})[stId]||{})[eid] || foraIdade(stId,eid);
 const stageList = (stId,clsId) => (S.entries[clsId]||[]).filter(e=>!isOut(stId,e.id));
@@ -1895,7 +1897,7 @@ function secConfirma(){
   if(j&&pode) fimC=`<div class="card"><h2>Confirmar</h2><p class="note">Confira a lista de cada classe (separadores acima). Se não houver nada a alterar, confirme. Se alterou alguma coisa, ao confirmar fica tudo gravado.</p>
     <div style="margin:6px 0">${meuC.map(c=>{ const o=confDeCl(j,V.club,c); return `<div>${o?'✓':'○'} <b>${esc(cls(c).name)}</b> · ${o?`confirmado a ${esc(confFmt(o.at))} por ${esc(o.by||'')}`:'por confirmar'}</div>`; }).join('')}</div>
     <div class="row" style="margin:8px 0;align-items:center;gap:10px"><button class="pri" data-act="confok" ${j.aberta?'':'disabled'}>Confirmo ${meuC.length>1?'as minhas '+meuC.length+' classes':'a '+esc(cls(meuC[0]).name)}</button></div><div class="nearmsg" data-near="conf"></div></div>`;
-  return slTabs(ab,st)+est+secInscEtapa(true,!!fimC)+fimC;
+  return slTabs(ab,st)+est+secInscEtapa(true,!!fimC&&!(gere&&j&&!j.aberta))+fimC;
 }
 function slTabs(L,st){ return L.length>1?`<div class="tabs" role="group" aria-label="Etapa ou prova">${L.map(x=>`<button class="chip" data-slst="${x.id}" aria-pressed="${x.id===st.id}">${esc(x.name)}</button>`).join('')}</div>`:''; }
 function readStageList(){ const st=slStage(); if(!st) return; S.out=S.out||{}; const o=S.out[st.id]=S.out[st.id]||{};
@@ -5400,7 +5402,14 @@ function irMapaAbrir(st){
 /* ---------- arranque ---------- */
 /* Folha de chegadas: a página pode redesenhar-se por trás (acabou de gravar a regata anterior, chegaram dados do servidor).
    O número de vela ou a hora a meio, a lista colada e o cursor ficam onde estavam. */
-function guardaFolha(){ const ed=V.editor; if(!ed||V.route!=='clubes') return ()=>{};
+/* O mesmo nas outras caixas de texto: o cursor fica onde estava, e o que se escreveu e ainda não passou para os dados mantém-se.
+   Se a pessoa não mexeu na caixa, fica o valor novo que tiver chegado. */
+function guardaCaixa(){ const a=document.activeElement; if(!a||!a.closest||!a.closest('#root')||!(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&/^(text|search|tel|email|url|number|password|date|time)$/.test(a.type)))) return ()=>{};
+  const q=a.id?'#'+CSS.escape(a.id):[...a.attributes].filter(x=>/^data-/.test(x.name)&&x.name!=='data-orig').map(x=>`[${x.name}="${CSS.escape(x.value)}"]`).join(''); if(!q||document.querySelectorAll(q).length!==1) return ()=>{};
+  const v=a.value, mud=v!==a.defaultValue, tipo=a.type, rota=V.route; let pos=null; try{ if(a.selectionStart!=null) pos=[a.selectionStart,a.selectionEnd]; }catch(e){}
+  return ()=>{ const L=V.route===rota?document.querySelectorAll('#root '+q):[], x=L[0], b=document.activeElement; if(L.length!==1||x.type!==tipo||x.disabled||(b&&b!==document.body)) return;
+    const so=v===v.trim()&&x.value.toLowerCase()===v.toLowerCase(); /* a página só acertou as maiúsculas */ if(mud&&!so&&x.value!==v&&!x.readOnly) x.value=v; x.focus({preventScroll:true}); if(pos) try{ x.setSelectionRange(...pos); }catch(e){} }; }
+function guardaFolha(){ const ed=V.editor; if(!ed||V.route!=='clubes') return guardaCaixa();
   const sel=x=>x.id==='addSail'||x.id==='listaVelas'?'#'+x.id:x.dataset.ed?`[data-ed="${x.dataset.ed}"]`:x.dataset.tm?`[data-tm="${x.dataset.tm}"]`:x.dataset.line?`[data-line="${x.dataset.line}"][data-f="${x.dataset.f}"]`:'';
   const a=document.activeElement, foco=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)?sel(a):'', L=['addSail','listaVelas'].map(i=>document.getElementById(i)).filter(x=>x&&x.value).map(x=>['#'+x.id,x.value]);
   if(foco&&a.tagName==='INPUT'&&a.type!=='checkbox'&&(a.dataset.line||a.dataset.tm)) L.push([foco,a.value]);
