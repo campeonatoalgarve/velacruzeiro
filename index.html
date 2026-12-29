@@ -98,6 +98,7 @@ input.sail{width:7.5em}input.small{width:6em}
 .usrscroll{max-height:calc(100vh - 140px);overflow:auto;overscroll-behavior:contain}.usrscroll thead th{position:sticky;top:0;z-index:3;box-shadow:inset 0 -1px 0 var(--line)}
 .usrtab tr.usrsub td{background:var(--soft);padding-top:2px;padding-bottom:6px;font-size:13px}.usrtab tr:has(+tr.usrsub) td{border-bottom:0}
 .usrnoms{display:flex;align-items:flex-end;gap:10px;flex-wrap:nowrap}.usrnoms+.usrnoms{margin-top:8px}.usrnoms>.mute{line-height:1.2;padding-bottom:6px}.usrnom{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:12px;line-height:1.1}.usrnom>span{white-space:nowrap}
+.usrpp{margin-top:6px;font-size:12px;line-height:1.2;color:var(--warn)}.usrpp>span{display:block;margin-bottom:3px;white-space:normal;max-width:14em}.usrnp{margin-top:4px}.usrnp button{font-size:12px;font-weight:500;min-height:0;padding:4px 8px;color:var(--mute)}.usrpp input{font-weight:600}
 .usrtab select.usrsel,.usrtab input.usrsel{font-size:13px;min-height:32px;padding:4px 6px}.usrtab select.usrsel{min-width:4.6em}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
 .msg{padding:10px 14px;border-radius:10px;margin:10px 0}.msg.ok{background:var(--okBg);color:var(--ok)}.msg.warn{background:var(--warnBg);color:var(--warn)}.msg.err{background:#fde7e5;color:#8c1d18}
@@ -174,7 +175,7 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261229b';
+  var VERSAO = '20261229c';
   var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
   window.APP_NOME = 'Vela Cruzeiro'; window.APP_VERSAO = VERSAO;
   var am = document.createElement('script'); am.src = 'app-movel.js?v=' + VERSAO; am.async = false; document.head.appendChild(am);   /* app instalável */
