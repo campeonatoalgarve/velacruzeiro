@@ -4169,13 +4169,13 @@ document.addEventListener('click', async ev=>{
   if(a==='delrace'){ const r=S.races.find(x=>x.id===t.dataset.id); if((r.results||[]).some(cpFixo)){ V.msg=['err',`A regata R${r.n} tem uma decisão da Comissão de Protestos: só a ARVS a pode apagar.`]; render(); return; } askConfirm(`Apagar a regata R${r.n} de ${cls(r.cls).name}?`, async()=>{ S.races=S.races.filter(x=>x.id!==r.id); renumber(r.cls,r.stage); await save(`${cls(r.cls).name} · ${stage(r.stage).name} · regata R${r.n} apagada`); }); return; }
   if(a==='up'||a==='down'){ const L=E.lines, i=L.findIndex(l=>l.k===t.dataset.k), j=a==='up'?i-1:i+1; if(j>=0&&j<L.length){ [L[i],L[j]]=[L[j],L[i]]; } stash({race:editorToRace(E,true)}); render(); return; }
   if(a==='rmline'){ soltaEmpate(E,E.lines.find(l=>l.k===t.dataset.k)); E.lines=E.lines.filter(l=>l.k!==t.dataset.k); render(); return; }
-  if(a==='addline'){ const sail=$('#addSail').value.trim(); if(!sail) return; const m=S.entries[E.cls].filter(e=>normSail(e.sail)===normSail(sail));
+  if(a==='addline'){ const sail=$('#addSail').value.trim(); if(!sail) return; $('#addSail').value=''; const m=S.entries[E.cls].filter(e=>normSail(e.sail)===normSail(sail));
     const fins=E.lines.filter(chegou).length; E.lines.splice(fins,0,{k:uid(),sail,e:m.length===1?m[0].id:'',code:'',tie:false,doubt:m.length!==1}); render(); $('#addSail')?.focus(); return; }
   if(a==='addcode'){ const e=entryById(E.cls,t.dataset.e); const l={k:uid(),sail:e.sail,e:e.id,code:t.dataset.code,tie:false};
     if(l.code) E.lines.push(l); else { const fins=E.lines.filter(chegou).length; E.lines.splice(fins,0,l); } render(); return; }
   if(a==='colarlista'){ if(!isAdmin()) return; const txt=$('#listaVelas').value, l=lerListaColada(txt);
     if(!l.length){ V.msg=['err','Não encontrei números de vela na lista.']; render(); return; }
-    const fazer=()=>{ E.colar=''; const todas=separarLinhas(E,l); E.notes='';
+    const fazer=()=>{ E.colar=''; { const lv=$('#listaVelas'); if(lv) lv.value=''; } const todas=separarLinhas(E,l); E.notes='';
       const sep=E.outras.map(o=>`${o.lines.length} de ${cls(o.cls).name}`).join(', ');
       V.msg=['ok',`Preenchidas ${todas.length} linhas${sep?` (${E.lines.length} de ${cls(E.cls).name}, ${sep})`:''}. Confira as marcadas com ! antes de publicar.`];
       stash({race:editorToRace(E,true)}); render(); };
@@ -5393,8 +5393,17 @@ function irMapaAbrir(st){
 }
 
 /* ---------- arranque ---------- */
+/* Folha de chegadas: a página pode redesenhar-se por trás (acabou de gravar a regata anterior, chegaram dados do servidor).
+   O número de vela a meio, a lista colada e o cursor ficam onde estavam. */
+function guardaFolha(){ const ed=V.editor; if(!ed||V.route!=='clubes') return ()=>{};
+  const sel=x=>x.id==='addSail'||x.id==='listaVelas'?'#'+x.id:x.dataset.ed?`[data-ed="${x.dataset.ed}"]`:x.dataset.line?`[data-line="${x.dataset.line}"][data-f="${x.dataset.f}"]`:'';
+  const a=document.activeElement, foco=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)?sel(a):'', L=['addSail','listaVelas'].map(i=>document.getElementById(i)).filter(x=>x&&x.value).map(x=>['#'+x.id,x.value]);
+  if(foco&&a.dataset.line&&(a.dataset.f==='sail'||a.dataset.f==='pct')) L.push([foco,a.value]);
+  let pos=null; try{ if(foco&&a.selectionStart!=null) pos=[a.selectionStart,a.selectionEnd]; }catch(e){}
+  return ()=>{ if(V.editor!==ed) return; L.forEach(([q,v])=>{ const x=document.querySelector(q); if(x&&x.value!==v) x.value=v; });
+    if(foco){ const x=document.querySelector(foco), b=document.activeElement; if(x&&(!b||b===document.body)){ x.focus({preventScroll:true}); if(pos) try{ x.setSelectionRange(...pos); }catch(e){} } } }; }
 function render(){
-  const r=V.route; document.body.classList.toggle('tv',r==='tv');
+  const volta=guardaFolha(), r=V.route; document.body.classList.toggle('tv',r==='tv');
   if(r==='tv'){ if(!document.getElementById('tvcss')){ const c=document.createElement('style'); c.id='tvcss'; c.textContent=TV_CSS; document.head.append(c); } $('#root').innerHTML=viewTV(); return; } const v=r==='ranking'?viewRanking():r==='etapas'?viewEtapas():r==='historico'?viewHistorico():r==='documentos'?viewDocumentos():r==='clubes'?viewClubes():viewInicio();
   $('#root').innerHTML=header()+loginBox()+'<main>'+v+'</main>'+`<footer class="band"><div class="wrap">Associação Regional de Vela do Sul · Campeonato do Algarve ${esc(S.season)}. ${S.updated?'Atualizado: '+esc(new Date(S.updated).toLocaleString('pt-PT')):''}${gasFootLink()}${window.APPM?APPM.rodape():''}</div></footer>`;
   if(V.msg){ let sl=V.near?document.querySelector('.nearmsg[data-near="'+V.near+'"]'):null, ref=null;
@@ -5402,6 +5411,7 @@ function render(){
     if(sl||ref){ document.querySelectorAll('main .msg,main .nearmsg2').forEach(m=>{ if((!sl||!sl.contains(m))&&m.textContent===V.msg[1]) m.remove(); });
       const h='<div class="msg '+V.msg[0]+'" role="status">'+esc(V.msg[1])+'</div>';
       if(sl) sl.innerHTML=h; else { const d=document.createElement('div'); d.className='nearmsg2'; d.innerHTML=h; ref.after(d); } } }
+  volta();
   const cz=document.getElementById('coast'); if(cz){ coastRO.disconnect(); coastRO.observe(cz); drawCoast(); }
   try{ sessionStorage.setItem(SK('ca_pos'),JSON.stringify({stage:V.stage,cls:V.cls,cat:V.cat,etab:V.etab,etabStage:V.etabStage,sec:V.sec,rk:V.rk,hseason:V.hseason,hcls:V.hcls})); }catch(e){}
 }
