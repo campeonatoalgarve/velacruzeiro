@@ -1339,8 +1339,8 @@ function cardDocsEtapa(st){ const L=docsEtapa(st), pode=podeDocEtapa(st), f=JURI
   const novo=d=>d.at&&(Date.now()-new Date(d.at).getTime())<864e5;
   const temIR=L.some(d=>d.type==='Instruções de Regata');
   return `<div class="docsof"><h3 style="margin:0 0 6px">📌 Documentos oficiais da etapa</h3>
-   ${L.length?`<ul class="docs">${L.map(d=>`<li class="doc docln"><a href="${esc(d.url)}" target="_blank" rel="noopener"><span class="dt">${esc(d.type)}${d.n?' n.º '+d.n:''}</span><b>${esc(d.title)}</b><span class="note" style="margin:0">${d.at?'publicado '+esc(quandoTxt(d.at)):''}${d.v>1?' · versão '+d.v:''}</span>${novo(d)?'<span class="badge b-prov">novo</span>':''}<span class="go">Abrir PDF ↗</span></a>
-     ${podeWa(st.id)||(pode&&d.fileId)?`<div class="docbt">${pode&&d.fileId&&!reservado(d.type)?`<label class="btn sm ghost" style="cursor:pointer">Substituir PDF<input type="file" accept="application/pdf" data-docrep="${esc(d.id)}" style="display:none"></label><button class="sm ghost" data-act="docofdel" data-id="${esc(d.id)}">Apagar</button>`:''}${podeWa(st.id)?waLink(st.id,[d.type+(d.n?' n.º '+d.n:'')+': '+d.title,'Documento: '+d.url],'quadro','WhatsApp'):''}</div>`:''}</li>`).join('')}</ul>`:'<p class="mute" style="margin:0">Ainda não foram publicadas as Instruções de Regata.</p>'}
+   ${L.length?`<ul class="docs">${L.map(d=>`<li class="doc docln"><a href="${esc(d.url)}" target="_blank" rel="noopener"><span class="dt">${esc(d.type)}${d.n?' n.º '+d.n:''}</span><b>${esc(d.title)}</b><span class="note" style="margin:0">${d.at?'publicado '+esc(quandoTxt(d.at)):''}${d.v>1?' · versão '+d.v:''}</span>${novo(d)?'<span class="badge b-prov">novo</span>':''}<span class="go">Abrir PDF ↗</span></a>${docLgHtml(d)}
+     ${podeWa(st.id)||(pode&&d.fileId)?`<div class="docbt">${pode&&d.fileId&&!reservado(d.type)?`<label class="btn sm ghost" style="cursor:pointer">Substituir PDF<input type="file" accept="application/pdf" data-docrep="${esc(d.id)}" style="display:none"></label><button class="sm ghost" data-act="docofdel" data-id="${esc(d.id)}">Apagar</button>`:''}${podeWa(st.id)?waLink(st.id,[d.type+(d.n?' n.º '+d.n:'')+': '+d.title,'Documento: '+d.url,...docLg(d).map(([n,u])=>n+': '+u)],'quadro','WhatsApp'):''}</div>`:''}</li>`).join('')}</ul>`:'<p class="mute" style="margin:0">Ainda não foram publicadas as Instruções de Regata.</p>'}
    ${pode?`<details style="margin-top:8px"${JURI.docbusy?' open':''}><summary>Publicar documento (PDF)</summary>
      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><select data-docf="type">${TIPOS.map(t=>`<option ${((f.type||(temIR?'Aditamento':'Instruções de Regata'))===t)?'selected':''}>${t}</option>`).join('')}</select>
       <input data-docf="title" value="${esc(f.title||'')}" placeholder="Título (opcional)" style="min-width:14em">
@@ -3374,7 +3374,7 @@ function secOnline(){
 
 const DOCTYPES=['Regulamento','Anúncio de Regata','Calendário','Nomeação','Instruções de Regata','Aditamento','Comunicado','Resultados oficiais','Outro'];
 const okUrl = u => /^https:\/\//.test(u||'');
-function docItem(d){ return `<li class="doc"><a href="${okUrl(d.url)?esc(d.url):'#'}" target="_blank" rel="noopener"><span class="dt">${esc(d.type||'Documento')}</span><b>${esc(d.title)}</b><span class="go">Abrir ↗</span></a></li>`; }
+function docItem(d){ return `<li class="doc${docLg(d).length?' docln':''}"><a href="${okUrl(d.url)?esc(d.url):'#'}" target="_blank" rel="noopener"><span class="dt">${esc(d.type||'Documento')}</span><b>${esc(d.title)}</b><span class="go">Abrir ↗</span></a>${docLgHtml(d)}</li>`; }
 function viewDocumentos(){
   const docs=(S.docs||[]).filter(d=>okUrl(d.url));
   const groups=[{id:'',name:'Campeonato do Algarve '+S.season}].concat(S.stages.map(st=>({id:st.id,name:nomeEtapa(st),sub:st.dates})));
@@ -4104,6 +4104,7 @@ document.addEventListener('click', async ev=>{
   { const L=[...document.querySelectorAll('[data-act="'+a+'"]')]; V.anc={a,i:L.indexOf(t)}; V.near=V.near&&/^(conf|slist)/.test(V.near)&&(a==='confok'||a==='saveslist')?V.near:null;
     clearTimeout(window._procT); window._procT=setTimeout(()=>{ if(t.isConnected&&!t.disabled&&!t.nextElementSibling?.classList?.contains('procmsg')&&!/^(avc|cartazver)/.test(a)){ const sp=document.createElement('span'); sp.className='note procmsg'; sp.style.margin='0 0 0 8px'; sp.textContent='A processar…'; t.after(sp); } },500); }
   if(a.startsWith('avc')){ avcClick(a,t); return; }
+  if(a.startsWith('lg')&&['lgtraduzir','lgprever','lgso'].includes(a)){ lgClick(a,t); return; }
   if(a.startsWith('adr')){ adrClick(a,t); return; }
   if(a.startsWith('pat')){ patClick(a,t); return; }
   if(a.startsWith('ir')){ irClick(a,t); return; }
@@ -4970,6 +4971,106 @@ document.addEventListener('change',async ev=>{ const t=ev.target; if(!t.dataset)
   if(t.dataset.ir&&irValor(t)) render(); });
 window.addEventListener('beforeunload',ev=>{ if(Object.values(IR.m).some(E=>E.dirty)){ ev.preventDefault(); ev.returnValue=''; } });
 
+/* ---------- Anúncio e Instruções de Regata também em inglês e em espanhol (só cruzeiros) ----------
+   O português é sempre a base e o texto que vale. TT`…` marca o texto que sai nos documentos: em português fica como está; noutra língua
+   vai buscar a tradução a idiomas.js, que só se descarrega quando faz falta. O que o clube escreve é traduzido pelo Google, no servidor,
+   e revisto no cartão «Inglês e espanhol»; fica em dados.trad[língua][texto português]. Se o português mudar, pede-se tradução nova. */
+let DL='pt';
+const LGN={en:['inglês','English'],es:['espanhol','Español']}, LGS=['en','es'], LG={mod:null,busy:''};
+function TT(s,...v){ if(DL==='pt') return s.reduce((a,x,i)=>a+v[i-1]+x); const k=s.join('{}'), t=window.IDIOMAS&&window.IDIOMAS.texto(DL,k);
+  if(t==null) throw new Error('falta a tradução de «'+k.slice(0,80)+'»'); let i=0; return t.replace(/\{(\d?)\}/g,(_,n)=>v[n?+n-1:i++]); }
+const lgCom=(l,f)=>{ const a=DL; DL=l; try{ return f(); } finally{ DL=a; } };
+const lgCarrega=()=>window.IDIOMAS?Promise.resolve():LG.mod||(LG.mod=loadScript(['idiomas.js?v='+(window.APP_VERSAO||'')]).catch(()=>{ LG.mod=null; throw new Error('não foi possível carregar as traduções'); }));
+const lgLista=L=>L.map(l=>LGN[l][0]).join(' e ');
+/* Campos escritos pelo clube: u = um texto; m = um texto por linha; n = nomes, que ficam em português se não se disser outra coisa */
+const LG_CAMPOS={adr:{u:['osrAlt','regul','altClasse','gruposTxt','inscForma','taxa','taxaInclui','taxaAtraso','confLocal','confDocs','irQuando','selagem','area','metodoTxt','descartes','coef','prologoNome','fundear','seguroMin','recorde'],m:['social','amarras','premios','extra','anexos'],n:['nome','coorg','apoios'],nm:['contactos'],dec:['compMin','milhas']},
+  idr:{u:['altAntes','altProg','sinaisTerra','bandeiraCR','linhaLargada','linhaChegada','ocsPen','salaAud','barcos','selagem','area','metodoTxt','descartes','coef','prologoNome','seguroMin'],m:['social','premios','extra'],n:['nome','coorg'],nm:['contactos'],dec:[]}};
+/* Copia os dados e passa cada texto por f(texto, é nome?) */
+function lgAnda(k,d,f){ const o=irCopia(d), C=LG_CAMPOS[k], um=(x,c,n)=>{ if(adrT(x[c])) x[c]=f(adrT(x[c]),n); }, mu=(x,c,n)=>{ x[c]=String(x[c]||'').split('\n').map(t=>adrT(t)?f(adrT(t),n):t).join('\n'); };
+  if(k==='adr'&&o.grupos!=='proprios') delete o.gruposTxt; if(o.metodo!=='texto') delete o.metodoTxt; if(!adrT(o.prologo)) delete o.prologoNome;
+  C.n.forEach(c=>um(o,c,1)); C.u.forEach(c=>um(o,c)); C.m.forEach(c=>mu(o,c)); C.nm.forEach(c=>mu(o,c,1)); (o.programa||[]).forEach(x=>um(x,'oque'));
+  if(k==='idr'){ (o.bandeiras||[]).forEach(x=>{ um(x,'c'); um(x,'b'); }); (o.balizas||[]).forEach(x=>{ x.dm=/desmarque/i.test(x.b); if(adrT(x.f)||adrT(x.c)) ['b','f','c'].forEach(c=>um(x,c)); });
+    (o.regatas||[]).forEach(x=>{ ['nome','largada','chegada'].forEach(c=>um(x,c)); mu(x,'percurso'); mu(x,'notas'); }); (o.anexos||[]).forEach(x=>{ um(x,'titulo'); mu(x,'texto'); }); }
+  return o; }
+const lgDe=(l,t,trad)=>{ const x=((trad||{})[l]||{})[t]; return x||window.IDIOMAS.frase(l,t); };
+/* Dados na outra língua; um texto ainda sem tradução fica em português (só acontece na pré-visualização) */
+function lgDados(k,d,l){ const o=lgAnda(k,d,t=>lgDe(l,t,d.trad)||t); if(l==='en'){ LG_CAMPOS[k].dec.forEach(c=>o[c]=String(o[c]||'').replace(/(\d),(\d)/g,'$1.$2')); (o.regatas||[]).forEach(r=>r.dist=String(r.dist||'').replace(/(\d),(\d)/g,'$1.$2')); } return o; }
+/* Textos que o clube tem de conferir: [{t, nome}] sem repetidos */
+function lgTextos(k,...ds){ const M=new Map(); ds.filter(Boolean).forEach(d=>lgAnda(k,d,(t,n)=>{ if(!M.has(t)&&LGS.some(l=>window.IDIOMAS.frase(l,t)==null)) M.set(t,{t,nome:!!n}); return t; })); return [...M.values()]; }
+const lgE=(k,st)=>k==='adr'?adrEstado(st.id):idrEstado(st.id), lgOn=d=>LGS.filter(l=>d&&d[l]);
+const lgDoc=(k,st)=>docsEtapa(st).find(x=>x.type===(k==='adr'?'Anúncio de Regata':'Instruções de Regata'));
+/* O que há além das línguas e das traduções é diferente? */
+function lgMudou(a,b){ const f=d=>{ const o={}; Object.keys(d||{}).filter(k=>!['en','es','trad','traducoes'].includes(k)).sort().forEach(k=>o[k]=d[k]); return JSON.stringify(o); }; return f(a)!==f(b); }
+/* As versões publicadas nas outras línguas são as escolhidas e com estas traduções? */
+function lgPend(k,st){ const E=lgE(k,st), p=E.rec&&E.rec.pub, doc=lgDoc(k,st); if(!p||!doc) return false; const tem=doc.trad||{};
+  return LGS.some(l=>!!E.dados[l]!==!!tem[l]||(E.dados[l]&&window.IDIOMAS&&JSON.stringify(lgDados(k,Object.assign({},p.dados,{trad:E.dados.trad}),l))!==JSON.stringify(lgDados(k,p.dados,l)))); }
+/* Traduz o que falta. Devolve quantos textos traduziu; os que falharem ficam por preencher */
+async function lgTraduz(k,st){ const E=lgE(k,st), L=lgOn(E.dados); if(!L.length) return 0; await lgCarrega(); let n=0, erro='';
+  const T=lgTextos(k,E.dados,E.rec&&E.rec.pub&&E.rec.pub.dados).filter(x=>!x.nome).map(x=>x.t), falta=L.map(l=>[l,T.filter(t=>!lgDe(l,t,E.dados.trad))]).filter(x=>x[1].length); if(!falta.length) return 0;
+  LG.busy=st.id; V.msg=['warn','A traduzir o que está escrito em português…']; render();
+  for(const [l,todos] of falta) for(let i=0;i<todos.length;i+=40){ const ts=todos.slice(i,i+40); let r; try{ r=JSON.parse(await gasCall('adrTraduzir',CAP.code||'',st.id,ts,l)); }catch(e){ r={ok:false,code:String(e&&e.message||e)}; }
+    if(!r.ok){ erro=r.code==='fn'?'o servidor ainda não tem o tradutor (falta implementar a versão nova no Apps Script)':r.code==='denied'?'a sessão expirou':r.code; continue; }
+    const m=E.dados.trad=E.dados.trad||{}, x=m[l]=m[l]||{}; ts.forEach((t,j)=>{ const y=window.IDIOMAS.arranja(l,r.t[j]).trim(); if(y){ x[t]=y; n++; } }); if(r.erro) erro=r.erro; }
+  LG.busy=''; if(n) E.dirty=true; V.msg=erro?['err','Nem tudo foi traduzido: '+erro+'. Pode escrever as traduções à mão.']:null; render(); return n; }
+const lgFalta=(k,st)=>{ const E=lgE(k,st); return lgOn(E.dados).filter(l=>lgTextos(k,E.dados,E.rec&&E.rec.pub&&E.rec.pub.dados).some(x=>!x.nome&&!lgDe(l,x.t,E.dados.trad))); };
+/* Antes de publicar: se traduziu agora, para, para alguém conferir */
+async function lgPronto(k,st){ const E=lgE(k,st); if(!lgOn(E.dados).length) return true;
+  let n; try{ n=await lgTraduz(k,st); }catch(e){ V.msg=['err','Não publicado: '+String(e&&e.message||e)+'.']; render(); return false; }
+  const f=lgFalta(k,st); if(f.length){ if(!V.msg||V.msg[0]!=='err') V.msg=['err','Falta traduzir textos para '+lgLista(f)+'. Veja o cartão «Inglês e espanhol».']; render(); return false; }
+  if(n){ V.msg=['warn','Ainda não foi publicado. Os textos acabaram de ser traduzidos: confira-os no cartão «Inglês e espanhol» e carregue outra vez em «Publicar».']; render(); const c=document.getElementById('lgCartao'); if(c) c.scrollIntoView({block:'start'}); return false; }
+  return true; }
+/* PDF numa língua. op.mud (aditamento) vem do português; aqui só se troca pelo texto traduzido */
+async function lgPdf(k,st,d,op,l){ await lgCarrega(); const o=lgDados(k,d,l), x=Object.assign({},op,{lang:l}); if(k==='adr') return adrPdf(st,o,x);
+  if(op.mud) x.mud=lgCom(l,()=>idrMudLg(op.mud,o)); return idrPdf(st,o,x); }
+function idrMudLg(m,o){ const M=new Map(), n=new Set(m.anx.map(x=>x.n)), tit={}; idrSecoes(o).forEach(s=>{ let q=''; tit[s.num]=s.num+'. '+s.tit; s.blocos.forEach(x=>{ const r=x.t==='p'&&/^(\d+\.\d+) /.exec(x.text); if(r) q=r[1]; else if(!q) q=s.num; if(!M.has(q)) M.set(q,[]); M.get(q).push(x); }); });
+  return {ha:m.ha,foraA:m.foraA,anx:idrAnexos(o).filter(x=>n.has(x.n)),inst:m.inst.map(x=>x.n==='cab'?idrCab(o):Object.assign({},x,{tit:tit[x.n.split('.')[0]]||x.tit},x.fora?{}:{bl:M.get(x.n)||[]}))}; }
+/* Publica as outras línguas do que está em vigor. adit: {n,mud} se acabou de sair um aditamento */
+async function lgPublicar(k,st,adit){ const E=lgE(k,st), p=E.rec&&E.rec.pub, L=lgOn(E.dados); if(!p) return {ok:false,msg:'nada publicado'};
+  try{ await lgCarrega(); V.msg=['warn',L.length?'A criar os PDF em '+lgLista(L)+'…':'A retirar as outras línguas…']; E.busy='pdf'; render();
+    const d=Object.assign({},irCopia(p.dados),{en:!!E.dados.en,es:!!E.dados.es,trad:irCopia(E.dados.trad||{})}), doc=lgDoc(k,st), tem=(doc&&doc.trad)||{}, nA=(E.rec.ads||[]).map(x=>x.n), jobs=[];
+    if(!doc) throw new Error('o documento em português já não está na página');
+    if(adit){ const a=docsEtapa(st).find(x=>x.type==='Aditamento'&&x.n===adit.n); if(!a) throw new Error('não se encontra o aditamento'); jobs.push([a,L,{adit:adit.n,mud:adit.mud}]); const f=L.filter(l=>!tem[l]); if(f.length) jobs.push([doc,f,{inclui:nA}]); }
+    else jobs.push([doc,L,k==='adr'?{versao:p.v||1}:{inclui:nA}]);
+    for(const [dc,ls,op] of jobs){ const fich={}; for(const l of ls) fich[l]=u8b64(await lgPdf(k,st,d,op,l));
+      const r=JSON.parse(await gasCall('adrLinguas',CAP.code||'',st.id,{tipo:k,doc:dc.id,ver:E.rec.ver,en:d.en,es:d.es,trad:d.trad},fich));
+      if(!r.ok) throw new Error(r.code==='fn'?'o servidor ainda não aceita outras línguas (falta implementar a versão nova no Apps Script)':r.code==='ver'?'outra pessoa mexeu neste documento entretanto':r.code==='tamanho'?'os PDF são demasiado grandes; use imagens mais pequenas':r.code==='denied'?'sem permissão, ou a sessão expirou':r.msg||r.code);
+      E.rec=r.adr||r.ir; }
+    E.dirty=lgMudou(E.rec.dados,E.dados)||JSON.stringify(E.dados.trad||{})!==JSON.stringify(E.rec.dados.trad||{}); await recarregarEstado(); E.busy=''; render(); return {ok:true,L};
+  }catch(e){ E.busy=''; render(); return {ok:false,msg:String(e&&e.message||e)}; } }
+/* Junta ao recado da publicação em português o que aconteceu às outras línguas */
+async function lgDepois(k,st,adit){ if(!lgOn(lgE(k,st).dados).length) return; const oq=k==='adr'?'Anúncio de Regata publicado':adit?`Aditamento n.º ${adit.n} publicado`:'Instruções de Regata publicadas', r=await lgPublicar(k,st,adit);
+  V.msg=r.ok?['ok',`${oq} em português${r.L.length>1?', inglês e espanhol':' e em '+lgLista(r.L)}, nos documentos e no quadro de avisos.`]:['err',`${oq} em português. Falhou o resto: ${r.msg}. Carregue em «Publicar só as outras línguas», no cartão «Inglês e espanhol».`]; render(); }
+function lgSo(k,st){ const E=lgE(k,st), L=lgOn(E.dados), sai=LGS.filter(l=>!E.dados[l]&&((lgDoc(k,st)||{}).trad||{})[l]);
+  askConfirm((L.length?`Publicar em ${lgLista(L)} ${k==='adr'?'o Anúncio de Regata':'as Instruções de Regata'} em vigor de ${st.name}? A versão portuguesa não muda.`:`${st.name}: deixar só a versão em português?`)+(sai.length?` Retira da página ${sai.length>1?'as versões':'a versão'} em ${lgLista(sai)}.`:'')+(k==='idr'&&lgMudou((E.rec.pub||{}).dados,E.dados)?' As alterações que ainda não publicou não entram.':''),async()=>{
+    const r=await lgPublicar(k,st); V.msg=r.ok?['ok',L.length?'Publicado em '+lgLista(L)+', ao lado da versão portuguesa.':'Ficou só a versão em português.']:['err','Não publicado: '+r.msg+'.']; render(); }); }
+async function lgPrever(k,st,l){ const E=lgE(k,st), w=navigator.pdfViewerEnabled===false?null:window.open('','_blank');
+  try{ await lgTraduz(k,st); V.msg=['warn','A criar a pré-visualização…']; render(); const p=k==='idr'&&E.rec&&E.rec.pub, m=p?idrMud(p.dados,E.dados):null, op=k==='adr'?{previa:true}:{adit:m&&m.ha?irProxAdit(st):0,mud:m&&m.ha?m:null,previa:true};
+    const url=URL.createObjectURL(new Blob([await lgPdf(k,st,E.dados,op,l)],{type:'application/pdf'})), nome=(k==='adr'?'AdR':'IR')+'_previsualizacao_'+l+'.pdf';
+    if(w) w.location=url; else { const a=document.createElement('a'); a.href=url; a.download=nome; document.body.appendChild(a); a.click(); a.remove(); } setTimeout(()=>URL.revokeObjectURL(url),600000); V.msg=w?null:['ok','Pré-visualização descarregada: '+nome+'.']; }
+  catch(e){ LG.busy=''; if(w) w.close(); V.msg=['err','Não foi possível criar o PDF: '+String(e&&e.message||e)]; } render(); }
+/* Ligações para as outras línguas, ao lado de cada documento */
+const docLg=d=>LGS.filter(l=>d.trad&&d.trad[l]&&okUrl(d.trad[l].url)).map(l=>[LGN[l][1],d.trad[l].url,l]);
+const docLgHtml=d=>{ const L=docLg(d); return L.length?`<div class="docbt" style="flex-wrap:wrap">${L.map(([n,u,l])=>`<a class="btn sm ghost" style="display:inline-flex;padding:0 12px" lang="${l}" href="${esc(u)}" target="_blank" rel="noopener">${n} (PDF) ↗</a>`).join('')}</div>`:''; };
+function lgCartao(k,st,dis){ const E=lgE(k,st), d=E.dados, L=lgOn(d), pub=E.rec&&E.rec.pub, doc=lgDoc(k,st), oc=dis||LG.busy===st.id?'disabled':'';
+  if(L.length&&!window.IDIOMAS) lgCarrega().then(render).catch(()=>{ V.msg=['err','Não foi possível carregar as traduções. Recarregue a página.']; render(); });
+  const chk=l=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-lgon="${l}" data-lgk="${k}" ${d[l]?'checked':''} ${oc} style="width:20px;height:20px;min-height:0">${LGN[l][0].replace(/^./,c=>c.toUpperCase())}</label>`;
+  let corpo=''; if(L.length&&window.IDIOMAS){ const T=lgTextos(k,d,pub&&pub.dados), falta=T.filter(x=>!x.nome&&L.some(l=>!lgDe(l,x.t,d.trad))).length;
+    const linha=x=>`<div style="border-top:1px solid var(--line);padding:8px 0"><p style="margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.t)}</p><div class="${L.length>1?'grid2':''}">${L.map(l=>{ const v=((d.trad||{})[l]||{})[x.t]||'', p=lgDe(l,x.t,null); return `<label class="fld" style="margin:0"><span>${LGN[l][1]}</span><textarea rows="${Math.min(4,Math.ceil(x.t.length/45)||1)}" lang="${l}" data-lgt="${esc(x.t)}" data-lgl="${l}" data-lgk="${k}" placeholder="${esc(p||(x.nome?'igual ao português':'por traduzir'))}" ${oc}>${esc(v)}</textarea></label>`; }).join('')}</div></div>`;
+    const tx=T.filter(x=>!x.nome), nm=T.filter(x=>x.nome);
+    corpo=`${tx.length?`<h4 style="margin:12px 0 4px">O que escreveu, para conferir (${tx.length})</h4><p class="note">A tradução é automática. Confira sobretudo os termos de regata e corrija o que for preciso. Se mudar o texto português, essa parte é traduzida outra vez.</p>
+      ${falta?`<p style="margin:0 0 8px"><button class="sm" data-act="lgtraduzir" data-k="${k}" ${oc}>Traduzir ${falta===1?'o texto que falta':'os '+falta+' textos que faltam'}</button></p>`:''}${tx.map(linha).join('')}`:'<p class="note">Não há textos seus para traduzir: tudo o que escreveu já tem tradução feita.</p>'}
+      ${nm.length?`<details style="margin-top:8px"><summary>Nomes e contactos (ficam em português, se não escrever nada)</summary>${nm.map(linha).join('')}</details>`:''}`; }
+  const tem=(doc&&doc.trad)||{}, est=LGS.filter(l=>tem[l]).map(l=>`${LGN[l][0]}, desde ${esc(quandoTxt(tem[l].at))}`).join('; ');
+  return `<div class="card" id="lgCartao" style="margin-bottom:14px"><h3 style="margin-top:0">Inglês e espanhol</h3><p class="note">O português é sempre publicado e é o texto que vale em caso de conflito. Escolha em que outras línguas quer publicar também. Fazem-se sempre a partir do português.</p>
+    <div class="row" style="gap:22px">${LGS.map(chk).join('')}</div>${est?`<p class="note">Já publicado: ${est}.</p>`:''}${corpo}
+    ${L.length||est?`<div class="row" style="margin-top:12px">${L.map(l=>`<button data-act="lgprever" data-k="${k}" data-l="${l}" ${oc}>Pré-visualizar em ${LGN[l][0]}</button>`).join('')}${pub&&doc&&lgPend(k,st)?`<button class="pri" data-act="lgso" data-k="${k}" ${oc}>${L.length?'Publicar só as outras línguas':'Retirar as outras línguas'}</button>`:''}</div>`:''}</div>`; }
+function lgClick(a,t){ const st=stage(V.stage), k=t.dataset.k; if(!st||!lgE(k,st).dados) return;
+  if(a==='lgtraduzir'){ lgTraduz(k,st).then(n=>{ if(n&&!V.msg){ V.msg=['ok',`${n===1?'1 texto traduzido':n+' textos traduzidos'}. Confira antes de publicar.`]; render(); } }).catch(e=>{ LG.busy=''; V.msg=['err',String(e&&e.message||e)]; render(); }); return; }
+  if(a==='lgprever'){ lgPrever(k,st,t.dataset.l); return; }
+  if(a==='lgso'){ lgPronto(k,st).then(ok=>{ if(ok) lgSo(k,st); }); return; } }
+document.addEventListener('input',ev=>{ const t=ev.target, D=t.dataset; if(!D||!D.lgt) return; const st=stage(V.stage), E=st&&lgE(D.lgk,st); if(!E||!E.dados) return; const m=E.dados.trad=E.dados.trad||{}, x=m[D.lgl]=m[D.lgl]||{}; if(adrT(t.value)) x[D.lgt]=adrT(t.value); else delete x[D.lgt]; E.dirty=true; });
+document.addEventListener('change',ev=>{ const t=ev.target, D=t.dataset; if(!D) return; if(!D.lgon) return; const st=stage(V.stage), E=st&&lgE(D.lgk,st); if(!E||!E.dados) return; E.dados[D.lgon]=t.checked; E.dirty=true; render(); });
+
 /* ---------- Anúncio de Regata por prova (só cruzeiros, editor) ----------
    Modelo padrão comum a todas as regatas de cruzeiro (RRV 2025-2028, Apêndice J1, e regras ORC). O texto fixo e a
    numeração são sempre iguais; o clube preenche os campos e escolhe as cláusulas opcionais.
@@ -4980,15 +5081,19 @@ const gereADR=st=>MOD==='cru'&&!!CAP.code&&!!st&&(isAdmin()||orgDe(st)||cargoEm(
 const temAdrTab=()=>MOD==='cru'&&!!CAP.gas&&S.stages.some(gereADR);
 const ADR_URL='https://campeonatoalgarve.github.io/velacruzeiro/';
 const ADR_EST={rascunho:['b-prov','Rascunho'],submetido:['b-prov','Submetido – aguarda aprovação'],devolvido:['b-prov','Devolvido ao clube'],publicado:['b-conf','Publicado']};
-const adrDataTxt=d=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||''); return m?`${+m[3]} de ${IR_MESES[+m[2]-1]} de ${m[1]}`:'(data a definir)'; };
+const DL_MESES={en:['January','February','March','April','May','June','July','August','September','October','November','December'],es:['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre']};
+/* [ano, mês, dia] por extenso; com = que partes: 3 = tudo, 2 = dia e mês */
+const dlData=(m,com=3)=>{ const M=(DL_MESES[DL]||IR_MESES)[+m[2]-1], de=DL==='en'?' ':' de '; return +m[3]+de+M+(com>2?de+m[1]:''); };
+const adrDataTxt=d=>{ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||''); return m?dlData(m):TT`(data a definir)`; };
 function adrDatas(a,b){ const p=d=>/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||''), x=p(a), y=p(b);
-  if(!x) return '(datas a definir)'; if(!y||a===b) return adrDataTxt(a);
-  if(x[1]===y[1]&&x[2]===y[2]) return `${+x[3]} a ${+y[3]} de ${IR_MESES[+y[2]-1]} de ${y[1]}`;
-  if(x[1]===y[1]) return `${+x[3]} de ${IR_MESES[+x[2]-1]} a ${adrDataTxt(b)}`;
-  return adrDataTxt(a)+' a '+adrDataTxt(b); }
+  const a_=DL==='en'?' to ':' a ';
+  if(!x) return TT`(datas a definir)`; if(!y||a===b) return adrDataTxt(a);
+  if(x[1]===y[1]&&x[2]===y[2]) return +x[3]+a_+dlData(y);
+  if(x[1]===y[1]) return dlData(x,2)+a_+dlData(y);
+  return adrDataTxt(a)+a_+adrDataTxt(b); }
 const adrRankings=st=>Object.keys(st.rks||{}).filter(k=>st.rks[k]==='ok').map(k=>(rkLista().find(r=>r.id===k)||{}).nome).filter(Boolean);
 /* Campos que são do clube e não da regata: num AdR novo vêm do último que o clube que está a editar gravou (qualquer prova) */
-const ADR_DO_CLUBE=['apoios','quadro','vhf','whatsapp','compMin','certHoras','grupos','gruposTxt','minGrupo','inscForma','inscHora','taxa','taxaInclui','taxaAtraso','confLocal','confIni','confFim','confDocs','licPub','estrangeiros','juntar','penal','scp','motor','metodo','metodoTxt','minRegatas','descartes','tracking','fundear','amarras','premios','premiosOpen','seguroMin','contactos','anexos'];
+const ADR_DO_CLUBE=['apoios','quadro','vhf','whatsapp','compMin','certHoras','grupos','gruposTxt','minGrupo','inscForma','inscHora','taxa','taxaInclui','taxaAtraso','confLocal','confIni','confFim','confDocs','licPub','estrangeiros','juntar','penal','scp','motor','metodo','metodoTxt','minRegatas','descartes','tracking','fundear','amarras','premios','premiosOpen','seguroMin','contactos','anexos','trad'];
 /* Clube que está a editar: o próprio clube se for organizador; para a ARVS ou o PCR, o clube organizador da prova */
 const adrClubeEd=st=>orgDe(st)?V.club:st.club;
 /* Valores iniciais do modelo (os habituais nas regatas da região), com os dados do clube que está a editar */
@@ -4996,7 +5101,7 @@ function adrDefeito(st){
   const [d1,d2]=irDatasDaEtapa(st), rk=adrRankings(st), camp=!st.prova||rk.some(n=>/campeonato/i.test(n));
   const ce=adrClubeEd(st), outro=ce===st.club2?st.club:st.club2, cl=ce?clubName(ce):'', cl2=outro?clubName(outro):'', sede=cl?'na sede do '+cl:'';
   return {nome:st.name, local:st.name, dia1:d1, dia2:d2, clube:cl, coorg:cl2, apoios:'', rankings:rk.join('; ')||(camp?`Campeonato do Algarve de Cruzeiros ${S.season||''}`.trim():''),
-    rfev:false, osrEd:'2026-2027', osrCat:'4', osrAlt:'', regul:camp?`Regulamento do Campeonato do Algarve de Cruzeiros ${S.season||''}`.trim():'', prazo903:'24', altClasse:'', traducoes:false,
+    rfev:false, osrEd:'2026-2027', osrCat:'4', osrAlt:'', regul:camp?`Regulamento do Campeonato do Algarve de Cruzeiros ${S.season||''}`.trim():'', prazo903:'24', altClasse:'', en:false, es:false, trad:{},
     quadro:ADR_URL, vhf:'72', whatsapp:true,
     compMin:'6,00', certHoras:'48', grupos:'reg', gruposTxt:'', minGrupo:'4',
     inscForma:`na página do campeonato (${ADR_URL})`, inscData:'', inscHora:'18:00', taxa:'', taxaInclui:'', taxaAtraso:'',
@@ -5011,94 +5116,93 @@ function adrDefeito(st){
 }
 const adrT=v=>String(v==null?'':v).trim();
 const adrFim=v=>adrT(v).replace(/[.;]+$/,'');
-const adrB=v=>'**'+(adrFim(v)||'(por preencher)')+'**';
-const adrHora=h=>/^\d{2}:\d{2}$/.test(h||'')?h.replace(':','h'):adrT(h)||'(hora a definir)';
+const adrB=v=>'**'+(adrFim(v)||TT`(por preencher)`)+'**';
+const adrHora=h=>/^\d{2}:\d{2}$/.test(h||'')?(DL==='pt'?h.replace(':','h'):h):adrT(h)||TT`(hora a definir)`;
 const adrLinhas=v=>adrT(v).split(/\n+/).map(adrFim).filter(Boolean);
-const ADR_METODO={tot:'Tempo sobre Tempo (ToT) «All Purpose»',tod:'Tempo sobre Distância (ToD) «All Purpose»'};
+const adrMetodo=m=>m==='tot'?TT`Tempo sobre Tempo (ToT) «All Purpose»`:TT`Tempo sobre Distância (ToD) «All Purpose»`;
 /* Texto do AdR: serve a pré-visualização e o PDF. Devolve [{num,tit,blocos}] com blocos {t:'p'|'tab'|'li'}. */
 function adrSecoes(d,st){
   const P=text=>({t:'p',text}), LI=items=>({t:'li',items}), T=(head,rows)=>({t:'tab',head,rows}), L=[];
   const sec=(num,tit,...b)=>L.push({num,tit,blocos:b.flat().filter(Boolean)});
   const so=(c,x)=>c?x:null, osr=adrT(d.osrCat);
-  sec('1','ORGANIZAÇÃO',
-    P(`1.1 A Autoridade Organizadora (AO) é o ${adrB(d.clube)}${adrFim(d.coorg)?`, em conjunto com ${adrB(d.coorg)}`:''}, com o apoio da Federação Portuguesa de Vela (FPV) e da Associação Regional de Vela do Sul (ARVS).`),
-    so(adrFim(d.apoios),P(`1.2 A prova conta com o apoio de ${adrB(d.apoios)}.`)));
-  const regras=['as prescrições da FPV'+(d.rfev?'; em águas espanholas aplicam-se as prescrições da Real Federación Española de Vela (RFEV), segundo a RRV 88.1':''),
-    'os Regulamentos Desportivos da FPV',
-    'as regras dos Sistemas de Rating ORC (ORC Rating Systems) e do IMS em vigor, as ORC Sportboat Class Rules e as regras das classes participantes, exceto quando alteradas por este AdR ou pelas Instruções de Regata (IR)',
-    `as Offshore Special Regulations (OSR) da World Sailing ${adrT(d.osrEd)||'em vigor'}, Categoria **${osr||'(por preencher)'}**${adrFim(d.osrAlt)?', com as seguintes alterações: '+adrFim(d.osrAlt):''}`,
-    ...(adrFim(d.regul)?['o '+adrFim(d.regul)]:[]), 'este Anúncio de Regata (AdR) e as IR, bem como as suas alterações'];
-  let n=3; const r=[P('2.1 A prova será disputada de acordo com as regras, tal como definidas nas Regras de Regata à Vela (RRV) 2025-2028 da World Sailing.'),P('2.2 Aplicam-se também:'),LI(regras),
-    P('2.3 Entre o pôr e o nascer do sol oficiais, a Parte 2 das RRV é substituída pelas regras de rumo do Regulamento Internacional para Evitar Abalroamentos no Mar (RIEAM).'),
-    P('2.4 Em caso de conflito entre o AdR e as IR, prevalecem as IR. Isto altera a RRV 63.5(c).'),
-    P('2.5 A RRV 90.3(e) aplica-se.'+(adrT(d.prazo903)&&adrT(d.prazo903)!=='24'?` O prazo de 24 horas é alterado para **${adrT(d.prazo903)} horas**.`:''))];
-  n=6; if(adrFim(d.altClasse)) r.push(P(`2.${n++} Ao abrigo da RRV 87, as regras de classe são alteradas: ${adrFim(d.altClasse)}.`));
-  if(d.traducoes) r.push(P(`2.${n++} Existem versões deste AdR em inglês e em espanhol. Em caso de conflito, prevalece a versão portuguesa.`));
-  sec('2','REGRAS',r);
-  sec('3','COMUNICAÇÃO',P(`3.1 O Quadro Oficial de Avisos (QOA) é online, em ${adrFim(d.quadro)||ADR_URL}.`),
-    P(`3.2 Na água, a Comissão de Regatas (CR) poderá transmitir informações por VHF, no canal **${adrT(d.vhf)||'(por preencher)'}**. [DP] Todos os barcos manterão escuta permanente nesse canal enquanto em regata.`),
-    P('3.3 [DP] Enquanto em regata, um barco não efetuará transmissões de voz ou dados nem receberá comunicações que não estejam disponíveis para todos os barcos, exceto em emergência ou quando usar equipamento exigido pelas regras. Esta restrição aplica-se também a telemóveis.'),
-    so(d.whatsapp,P('3.4 Será criado um grupo WhatsApp com os participantes para informações de apoio. Este grupo não substitui o QOA.')));
-  const grupos=d.grupos==='proprios'?`os grupos seguintes: ${adrB(d.gruposTxt)}`:`os grupos do ${adrFim(d.regul)||'Regulamento do Campeonato do Algarve de Cruzeiros'} (Sportboat, Clássicos, CDL inferior a 9,00 e CDL igual ou superior a 9,00)`;
-  sec('4','ELEGIBILIDADE E CLASSES',P(`4.1 A prova é aberta a barcos de cruzeiro à vela, cabinados, com comprimento fora a fora mínimo de **${adrT(d.compMin)||'6,00'} m**, nas classes:`),
-    LI([`**ORC** – barcos com certificado ORC International ou ORC Club válido para o ano da prova, emitido pela ORC pelo menos ${adrT(d.certHoras)||'48'} horas antes do primeiro sinal de advertência. É considerado o último certificado emitido`,
-      '**ORC Open** – barcos sem certificado ORC válido, a quem a AO atribui um rating de barco equivalente, segundo o Regulamento do Campeonato do Algarve de Cruzeiros. Esse rating não pode ser fundamento de protesto nem de pedido de reparação. Isto altera a RRV 60']),
-    P(`4.2 A classificação ORC geral inclui todos os barcos. Dela são extraídos ${grupos}.`),
-    P(`4.3 Cada grupo só é constituído com pelo menos **${adrT(d.minGrupo)||'4'}** barcos. Os barcos de um grupo não constituído passam para o grupo mais adequado. A constituição final dos grupos é publicada no QOA antes do primeiro sinal de advertência.`),
-    P('4.4 Um barco que pretenda usar o rating ORC com alguma alteração (por exemplo, sem balão ou com tripulação reduzida) deverá ter um certificado emitido com essa alteração. Não são aceites pedidos de «Special Scoring».'),
-    P('4.5 A AO pode transferir para ORC Open um barco que não apresente certificado ORC válido no prazo de inscrição.'));
-  const ins=[P(`5.1 As inscrições fazem-se ${adrFim(d.inscForma)||'(por preencher)'}, até às ${adrB(adrHora(d.inscHora))} de ${adrB(adrDataTxt(d.inscData))}.`),
-    P(`5.2 Taxa de inscrição: ${adrB(d.taxa)}.${adrFim(d.taxaInclui)?' A taxa inclui '+adrFim(d.taxaInclui)+'.':''}${adrFim(d.taxaAtraso)?' Inscrições depois da data limite: '+adrFim(d.taxaAtraso)+'.':''}`),
-    P('5.3 A inscrição só fica válida depois do pagamento da taxa. Ao inscrever o barco, o proprietário ou o seu representante aceita submeter-se às regras (RRV 4).'),
-    P(`5.4 A inscrição será confirmada ${adrFim(d.confLocal)?adrB(d.confLocal):'(local por preencher)'}, no dia ${adrB(adrDataTxt(d.confData))}${adrT(d.confIni)?`, das ${adrB(adrHora(d.confIni))}`:''}${adrT(d.confFim)?` às ${adrB(adrHora(d.confFim))}`:''}, com apresentação de: certificado ORC (exceto ORC Open), apólice de seguro válida, licenças desportivas FPV ou da federação do país${d.licPub?', licença de publicidade, quando aplicável':''}${adrFim(d.confDocs)?', '+adrFim(d.confDocs):''}.`)];
-  if(d.estrangeiros) ins.push(P('5.5 Os velejadores estrangeiros apresentam a licença emitida pela sua federação nacional.'));
-  sec('5','INSCRIÇÃO',ins);
-  sec('6','PUBLICIDADE',P('6.1 Os barcos podem ser obrigados a exibir publicidade escolhida e fornecida pela AO, segundo o Regulamento 20 da World Sailing (Código de Publicidade).'),
-    so(d.licPub,P('6.2 Os barcos com publicidade própria apresentam a respetiva licença da federação nacional.')));
-  const prog=(d.programa||[]).filter(x=>adrT(x.oque)).map(x=>[/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')?irDM(x.data):'(data)',adrHora(x.hora),adrT(x.oque)]);
-  let k=4; const pr=[P('7.1 Programa desportivo (hora local):'),T(['Data','Hora','Acontecimento'],prog),
-    P(`7.2 Estão previstas **${adrT(d.nRegatas)||'(por preencher)'}** regata(s).${adrT(d.porDia)?` No máximo, ${adrT(d.porDia)} regata(s) por dia.`:''}`),
-    P(`7.3 No último dia de regatas não haverá sinal de advertência depois das ${adrB(adrHora(d.ultimaHora))}.`)];
-  if(d.juntar) pr.push(P(`7.${k++} Consoante o número de barcos, a CR pode juntar classes ou grupos numa só largada.`));
-  if(adrLinhas(d.social).length) pr.push(P(`7.${k++} Programa social:`),LI(adrLinhas(d.social)));
-  sec('7','PROGRAMA',pr);
-  sec('8','INSTRUÇÕES DE REGATA',P(`As IR estarão disponíveis no QOA ${adrFim(d.irQuando)?'a partir de '+adrB(d.irQuando):'antes da reunião de timoneiros'}. Não haverá versões impressas.`));
-  sec('9','INSPEÇÃO DE EQUIPAMENTO',P('9.1 [DP] Na água ou em terra, a CR ou a Comissão Técnica pode inspecionar qualquer barco, que se deve dirigir de imediato à área indicada. Estará sempre presente um tripulante.'),
-    so(adrFim(d.selagem),P(`9.2 [DP] Os motores dos barcos ORC serão selados ${adrB(d.selagem)}.`)));
-  sec('10','LOCAL E ÁREA DE REGATA',P(`10.1 A prova realiza-se em ${adrB(d.local)}. ${adrFim(d.area)?'A área de regata é '+adrFim(d.area)+'.':''}`.trim()),
-    so(d.meteo,P(`10.2 Se as condições não o permitirem, uma regata costeira ou offshore pode ser convertida em regata inshore, sendo a decisão publicada no QOA até às ${adrHora(d.meteoHora)} do dia anterior.`)));
-  const tp={'bv':'barlavento-sotavento','costeiro':'costeiro','offshore':'offshore','misto':'barlavento-sotavento e costeiros'}[d.percurso]||adrFim(d.percurso)||'(por preencher)';
-  sec('11','PERCURSOS',P(`Os percursos serão do tipo ${adrB(tp)}${adrT(d.milhas)?`, com cerca de **${adrT(d.milhas)} milhas**`:''}. O percurso de cada regata é indicado nas IR.`));
-  const pe=[P(d.penal==='1'?'12.1 A RRV 44.1 é alterada: a penalização de Duas Voltas é substituída pela penalização de Uma Volta.':'12.1 Aplica-se a penalização de Duas Voltas (RRV 44.1).')];
-  k=2; if(adrT(d.scp)) pe.push(P(`12.${k++} Pode ser usada a Penalização de Pontuação da RRV 44.3, de **${adrT(d.scp)} %**.`));
-  if(d.motor) pe.push(P(`12.${k++} [DP] O motor só pode ser usado para socorrer uma pessoa ao mar, prestar assistência ou em emergência grave, e para carregar baterias ou acionar bombas sempre em ponto morto. Qualquer uso em regata é registado no livro de bordo e na declaração de chegada.`));
-  sec('12','SISTEMA DE PENALIZAÇÃO',pe);
-  const met=d.metodo==='texto'?adrB(d.metodoTxt):'**'+ADR_METODO[d.metodo==='tot'?'tot':'tod']+'**';
-  k=5; const po=[P('13.1 Aplica-se o Sistema de Pontuação Baixa do Apêndice A das RRV.'),
-    P(`13.2 Tempo corrigido de cada regata: ${met}. A CR pode alterar o método antes do sinal de advertência, avisando todos os barcos.`),
-    P(`13.3 São necessárias **${adrT(d.minRegatas)||'1'}** regata(s) completada(s) para validar a prova.`),
-    P(adrFim(d.descartes)?`13.4 Descartes: ${adrFim(d.descartes)}.`:'13.4 Não há descartes: a pontuação de cada barco é o total das suas pontuações.')];
-  if(adrFim(d.coef)) po.push(P(`13.${k++} Coeficientes: ${adrFim(d.coef)}.`));
-  if(adrT(d.prologo)) po.push(P(`13.${k++} A falta de participação no prólogo, ou uma pontuação DNC, DNF, RET, DSQ ou DNE no prólogo, penaliza em **${adrT(d.prologo)} %** o tempo corrigido da ${adrFim(d.prologoNome)||'regata principal'}.`));
-  if(adrFim(d.recorde)) po.push(P(`13.${k++} O recorde da prova é o menor tempo real. Recorde atual: ${adrFim(d.recorde)}.`));
-  sec('13','PONTUAÇÃO E CLASSIFICAÇÃO',po);
-  sec('14','EMBARCAÇÕES DE APOIO',P('[DP] As embarcações de apoio mantêm-se fora das áreas onde os barcos estão em regata. A sua amarração é da responsabilidade de cada participante.'));
-  k=2; const se=[P('15.1 [DP] Cada barco deverá ter a bordo um rádio VHF operacional e cumprir o equipamento da categoria OSR referida em 2.2.')];
-  if(adrFim(d.tracking)) se.push(P(`15.${k++} [DP] É obrigatório o sistema de seguimento ${adrB(d.tracking)}, através de um telemóvel com a localização ligada e bateria suficiente para toda a prova.`));
-  se.push(P(`15.${k++} Um barco que se retire deverá informar a CR o mais depressa possível.`));
-  sec('15','SEGURANÇA',se);
+  sec('1',TT`ORGANIZAÇÃO`,
+    P(TT`1.1 A Autoridade Organizadora (AO) é o ${adrB(d.clube)}${adrFim(d.coorg)?TT`, em conjunto com ${adrB(d.coorg)}`:''}, com o apoio da Federação Portuguesa de Vela (FPV) e da Associação Regional de Vela do Sul (ARVS).`),
+    so(adrFim(d.apoios),P(TT`1.2 A prova conta com o apoio de ${adrB(d.apoios)}.`)));
+  const regras=[TT`as prescrições da FPV`+(d.rfev?TT`; em águas espanholas aplicam-se as prescrições da Real Federación Española de Vela (RFEV), segundo a RRV 88.1`:''),
+    TT`os Regulamentos Desportivos da FPV`,
+    TT`as regras dos Sistemas de Rating ORC (ORC Rating Systems) e do IMS em vigor, as ORC Sportboat Class Rules e as regras das classes participantes, exceto quando alteradas por este AdR ou pelas Instruções de Regata (IR)`,
+    TT`as Offshore Special Regulations (OSR) da World Sailing ${adrT(d.osrEd)||TT`em vigor`}, Categoria **${osr||TT`(por preencher)`}**${adrFim(d.osrAlt)?TT`, com as seguintes alterações: ${adrFim(d.osrAlt)}`:''}`,
+    ...(adrFim(d.regul)?[TT`o ${adrFim(d.regul)}`]:[]), TT`este Anúncio de Regata (AdR) e as IR, bem como as suas alterações`];
+  let n=3; const r=[P(TT`2.1 A prova será disputada de acordo com as regras, tal como definidas nas Regras de Regata à Vela (RRV) 2025-2028 da World Sailing.`),P(TT`2.2 Aplicam-se também:`),LI(regras),
+    P(TT`2.3 Entre o pôr e o nascer do sol oficiais, a Parte 2 das RRV é substituída pelas regras de rumo do Regulamento Internacional para Evitar Abalroamentos no Mar (RIEAM).`),
+    P(TT`2.4 Em caso de conflito entre o AdR e as IR, prevalecem as IR. Isto altera a RRV 63.5(c).`),
+    P(TT`2.5 A RRV 90.3(e) aplica-se.${adrT(d.prazo903)&&adrT(d.prazo903)!=='24'?TT` O prazo de 24 horas é alterado para **${adrT(d.prazo903)} horas**.`:''}`)];
+  r.push(P(TT`2.6 Se este AdR for publicado também noutras línguas, em caso de conflito prevalece a versão portuguesa.`)); n=7; if(adrFim(d.altClasse)) r.push(P(TT`2.${n++} Ao abrigo da RRV 87, as regras de classe são alteradas: ${adrFim(d.altClasse)}.`));
+  sec('2',TT`REGRAS`,r);
+  sec('3',TT`COMUNICAÇÃO`,P(TT`3.1 O Quadro Oficial de Avisos (QOA) é online, em ${adrFim(d.quadro)||ADR_URL}.`),
+    P(TT`3.2 Na água, a Comissão de Regatas (CR) poderá transmitir informações por VHF, no canal **${adrT(d.vhf)||TT`(por preencher)`}**. [DP] Todos os barcos manterão escuta permanente nesse canal enquanto em regata.`),
+    P(TT`3.3 [DP] Enquanto em regata, um barco não efetuará transmissões de voz ou dados nem receberá comunicações que não estejam disponíveis para todos os barcos, exceto em emergência ou quando usar equipamento exigido pelas regras. Esta restrição aplica-se também a telemóveis.`),
+    so(d.whatsapp,P(TT`3.4 Será criado um grupo WhatsApp com os participantes para informações de apoio. Este grupo não substitui o QOA.`)));
+  const grupos=d.grupos==='proprios'?TT`os grupos seguintes: ${adrB(d.gruposTxt)}`:TT`os grupos do ${adrFim(d.regul)||TT`Regulamento do Campeonato do Algarve de Cruzeiros`} (Sportboat, Clássicos, CDL inferior a 9,00 e CDL igual ou superior a 9,00)`;
+  sec('4',TT`ELEGIBILIDADE E CLASSES`,P(TT`4.1 A prova é aberta a barcos de cruzeiro à vela, cabinados, com comprimento fora a fora mínimo de **${adrT(d.compMin)||'6,00'} m**, nas classes:`),
+    LI([TT`**ORC** – barcos com certificado ORC International ou ORC Club válido para o ano da prova, emitido pela ORC pelo menos ${adrT(d.certHoras)||'48'} horas antes do primeiro sinal de advertência. É considerado o último certificado emitido`,
+      TT`**ORC Open** – barcos sem certificado ORC válido, a quem a AO atribui um rating de barco equivalente, segundo o Regulamento do Campeonato do Algarve de Cruzeiros. Esse rating não pode ser fundamento de protesto nem de pedido de reparação. Isto altera a RRV 60`]),
+    P(TT`4.2 A classificação ORC geral inclui todos os barcos. Dela são extraídos ${grupos}.`),
+    P(TT`4.3 Cada grupo só é constituído com pelo menos **${adrT(d.minGrupo)||'4'}** barcos. Os barcos de um grupo não constituído passam para o grupo mais adequado. A constituição final dos grupos é publicada no QOA antes do primeiro sinal de advertência.`),
+    P(TT`4.4 Um barco que pretenda usar o rating ORC com alguma alteração (por exemplo, sem balão ou com tripulação reduzida) deverá ter um certificado emitido com essa alteração. Não são aceites pedidos de «Special Scoring».`),
+    P(TT`4.5 A AO pode transferir para ORC Open um barco que não apresente certificado ORC válido no prazo de inscrição.`));
+  const ins=[P(TT`5.1 As inscrições fazem-se ${adrFim(d.inscForma)||TT`(por preencher)`}, até às ${adrB(adrHora(d.inscHora))} de ${adrB(adrDataTxt(d.inscData))}.`),
+    P(TT`5.2 Taxa de inscrição: ${adrB(d.taxa)}.${adrFim(d.taxaInclui)?TT` A taxa inclui ${adrFim(d.taxaInclui)}.`:''}${adrFim(d.taxaAtraso)?TT` Inscrições depois da data limite: ${adrFim(d.taxaAtraso)}.`:''}`),
+    P(TT`5.3 A inscrição só fica válida depois do pagamento da taxa. Ao inscrever o barco, o proprietário ou o seu representante aceita submeter-se às regras (RRV 4).`),
+    P(TT`5.4 A inscrição será confirmada ${adrFim(d.confLocal)?adrB(d.confLocal):TT`(local por preencher)`}, no dia ${adrB(adrDataTxt(d.confData))}${adrT(d.confIni)?TT`, das ${adrB(adrHora(d.confIni))}`:''}${adrT(d.confFim)?TT` às ${adrB(adrHora(d.confFim))}`:''}, com apresentação de: certificado ORC (exceto ORC Open), apólice de seguro válida, licenças desportivas FPV ou da federação do país${d.licPub?TT`, licença de publicidade, quando aplicável`:''}${adrFim(d.confDocs)?', '+adrFim(d.confDocs):''}.`)];
+  if(d.estrangeiros) ins.push(P(TT`5.5 Os velejadores estrangeiros apresentam a licença emitida pela sua federação nacional.`));
+  sec('5',TT`INSCRIÇÃO`,ins);
+  sec('6',TT`PUBLICIDADE`,P(TT`6.1 Os barcos podem ser obrigados a exibir publicidade escolhida e fornecida pela AO, segundo o Regulamento 20 da World Sailing (Código de Publicidade).`),
+    so(d.licPub,P(TT`6.2 Os barcos com publicidade própria apresentam a respetiva licença da federação nacional.`)));
+  const prog=(d.programa||[]).filter(x=>adrT(x.oque)).map(x=>[/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')?irDM(x.data):TT`(data)`,adrHora(x.hora),adrT(x.oque)]);
+  let k=4; const pr=[P(TT`7.1 Programa desportivo (hora local):`),T([TT`Data`,TT`Hora`,TT`Acontecimento`],prog),
+    P(TT`7.2 Estão previstas **${adrT(d.nRegatas)||TT`(por preencher)`}** regata(s).${adrT(d.porDia)?TT` No máximo, ${adrT(d.porDia)} regata(s) por dia.`:''}`),
+    P(TT`7.3 No último dia de regatas não haverá sinal de advertência depois das ${adrB(adrHora(d.ultimaHora))}.`)];
+  if(d.juntar) pr.push(P(TT`7.${k++} Consoante o número de barcos, a CR pode juntar classes ou grupos numa só largada.`));
+  if(adrLinhas(d.social).length) pr.push(P(TT`7.${k++} Programa social:`),LI(adrLinhas(d.social)));
+  sec('7',TT`PROGRAMA`,pr);
+  sec('8',TT`INSTRUÇÕES DE REGATA`,P(TT`As IR estarão disponíveis no QOA ${adrFim(d.irQuando)?TT`a partir de ${adrB(d.irQuando)}`:TT`antes da reunião de timoneiros`}. Não haverá versões impressas.`));
+  sec('9',TT`INSPEÇÃO DE EQUIPAMENTO`,P(TT`9.1 [DP] Na água ou em terra, a CR ou a Comissão Técnica pode inspecionar qualquer barco, que se deve dirigir de imediato à área indicada. Estará sempre presente um tripulante.`),
+    so(adrFim(d.selagem),P(TT`9.2 [DP] Os motores dos barcos ORC serão selados ${adrB(d.selagem)}.`)));
+  sec('10',TT`LOCAL E ÁREA DE REGATA`,P(TT`10.1 A prova realiza-se em ${adrB(d.local)}. ${adrFim(d.area)?TT`A área de regata é ${adrFim(d.area)}.`:''}`.trim()),
+    so(d.meteo,P(TT`10.2 Se as condições não o permitirem, uma regata costeira ou offshore pode ser convertida em regata inshore, sendo a decisão publicada no QOA até às ${adrHora(d.meteoHora)} do dia anterior.`)));
+  const tp={bv:TT`barlavento-sotavento`,costeiro:TT`costeiro`,offshore:TT`offshore`,misto:TT`barlavento-sotavento e costeiros`}[d.percurso]||adrFim(d.percurso)||TT`(por preencher)`;
+  sec('11',TT`PERCURSOS`,P(TT`Os percursos serão do tipo ${adrB(tp)}${adrT(d.milhas)?TT`, com cerca de **${adrT(d.milhas)} milhas**`:''}. O percurso de cada regata é indicado nas IR.`));
+  const pe=[P(d.penal==='1'?TT`12.1 A RRV 44.1 é alterada: a penalização de Duas Voltas é substituída pela penalização de Uma Volta.`:TT`12.1 Aplica-se a penalização de Duas Voltas (RRV 44.1).`)];
+  k=2; if(adrT(d.scp)) pe.push(P(TT`12.${k++} Pode ser usada a Penalização de Pontuação da RRV 44.3, de **${adrT(d.scp)} %**.`));
+  if(d.motor) pe.push(P(TT`12.${k++} [DP] O motor só pode ser usado para socorrer uma pessoa ao mar, prestar assistência ou em emergência grave, e para carregar baterias ou acionar bombas sempre em ponto morto. Qualquer uso em regata é registado no livro de bordo e na declaração de chegada.`));
+  sec('12',TT`SISTEMA DE PENALIZAÇÃO`,pe);
+  const met=d.metodo==='texto'?adrB(d.metodoTxt):'**'+adrMetodo(d.metodo)+'**';
+  k=5; const po=[P(TT`13.1 Aplica-se o Sistema de Pontuação Baixa do Apêndice A das RRV.`),
+    P(TT`13.2 Tempo corrigido de cada regata: ${met}. A CR pode alterar o método antes do sinal de advertência, avisando todos os barcos.`),
+    P(TT`13.3 São necessárias **${adrT(d.minRegatas)||'1'}** regata(s) completada(s) para validar a prova.`),
+    P(adrFim(d.descartes)?TT`13.4 Descartes: ${adrFim(d.descartes)}.`:TT`13.4 Não há descartes: a pontuação de cada barco é o total das suas pontuações.`)];
+  if(adrFim(d.coef)) po.push(P(TT`13.${k++} Coeficientes: ${adrFim(d.coef)}.`));
+  if(adrT(d.prologo)) po.push(P(TT`13.${k++} A falta de participação no prólogo, ou uma pontuação DNC, DNF, RET, DSQ ou DNE no prólogo, penaliza em **${adrT(d.prologo)} %** o tempo corrigido da ${adrFim(d.prologoNome)||TT`regata principal`}.`));
+  if(adrFim(d.recorde)) po.push(P(TT`13.${k++} O recorde da prova é o menor tempo real. Recorde atual: ${adrFim(d.recorde)}.`));
+  sec('13',TT`PONTUAÇÃO E CLASSIFICAÇÃO`,po);
+  sec('14',TT`EMBARCAÇÕES DE APOIO`,P(TT`[DP] As embarcações de apoio mantêm-se fora das áreas onde os barcos estão em regata. A sua amarração é da responsabilidade de cada participante.`));
+  k=2; const se=[P(TT`15.1 [DP] Cada barco deverá ter a bordo um rádio VHF operacional e cumprir o equipamento da categoria OSR referida em 2.2.`)];
+  if(adrFim(d.tracking)) se.push(P(TT`15.${k++} [DP] É obrigatório o sistema de seguimento ${adrB(d.tracking)}, através de um telemóvel com a localização ligada e bateria suficiente para toda a prova.`));
+  se.push(P(TT`15.${k++} Um barco que se retire deverá informar a CR o mais depressa possível.`));
+  sec('15',TT`SEGURANÇA`,se);
   const am=adrLinhas(d.amarras);
-  if(am.length||adrFim(d.fundear)) sec('16','AMARRAÇÕES',...(am.length?[P('16.1 Amarrações para os barcos inscritos dentro do prazo:'),LI(am)]:[]),so(adrFim(d.fundear),P(`16.${am.length?2:1} Os barcos devem ter equipamento próprio para fundear em ${adrFim(d.fundear)}.`)));
-  else sec('16','AMARRAÇÕES',P('Não há amarrações asseguradas pela AO.'));
-  const pm=adrLinhas(d.premios).concat(d.premiosOpen?['3 primeiros da classificação ORC Open']:[]);
-  sec('17','PRÉMIOS',P('17.1 Serão atribuídos prémios a:'),LI(pm.length?pm:['(por preencher)']),P('17.2 As penalizações são aplicadas antes da atribuição de qualquer prémio.'));
-  sec('18','DECLARAÇÃO DE RISCO',P('A RRV 3 estabelece: «A responsabilidade da decisão de um barco de participar numa regata ou de continuar em regata é exclusivamente sua.» Ao participar, cada concorrente aceita que a vela é uma atividade com riscos inerentes, incluindo danos materiais, lesões ou morte. A AO, as comissões e os oficiais não aceitam qualquer responsabilidade por danos materiais, lesões pessoais ou morte, ocorridos antes, durante ou depois da prova.'));
-  sec('19','SEGURO',P(`Cada barco deverá estar coberto por uma apólice de seguro válida de responsabilidade civil contra terceiros, nos montantes mínimos legais${adrT(d.seguroMin)?` e de pelo menos **${adrT(d.seguroMin)}**`:''}, e de acidentes pessoais para os seus tripulantes.`));
-  sec('20','DIREITOS DE IMAGEM E PROTEÇÃO DE DADOS',P('20.1 Ao participar, os concorrentes autorizam gratuitamente a AO e os seus patrocinadores a usar e divulgar imagens, sons e vídeos captados durante a prova.'),
-    P('20.2 Os dados pessoais recolhidos na inscrição são tratados pela AO e pela ARVS só para a organização da prova e das classificações, segundo o Regulamento Geral sobre a Proteção de Dados (RGPD).'));
-  sec('21','CÓDIGO DE ÉTICA',P('Os participantes, acompanhantes, treinadores, dirigentes, árbitros e todos os envolvidos cumprem o Código de Ética da FPV.'));
-  sec('22','INFORMAÇÕES E CONTACTOS',...(adrLinhas(d.contactos).length?adrLinhas(d.contactos).map(P):[P('(por preencher)')]),
-    ...adrLinhas(d.extra).map(P), so(adrLinhas(d.anexos).length,P('Anexos: '+adrLinhas(d.anexos).join('; ')+'.')));
+  if(am.length||adrFim(d.fundear)) sec('16',TT`AMARRAÇÕES`,...(am.length?[P(TT`16.1 Amarrações para os barcos inscritos dentro do prazo:`),LI(am)]:[]),so(adrFim(d.fundear),P(TT`16.${am.length?2:1} Os barcos devem ter equipamento próprio para fundear em ${adrFim(d.fundear)}.`)));
+  else sec('16',TT`AMARRAÇÕES`,P(TT`Não há amarrações asseguradas pela AO.`));
+  const pm=adrLinhas(d.premios).concat(d.premiosOpen?[TT`3 primeiros da classificação ORC Open`]:[]);
+  sec('17',TT`PRÉMIOS`,P(TT`17.1 Serão atribuídos prémios a:`),LI(pm.length?pm:[TT`(por preencher)`]),P(TT`17.2 As penalizações são aplicadas antes da atribuição de qualquer prémio.`));
+  sec('18',TT`DECLARAÇÃO DE RISCO`,P(TT`A RRV 3 estabelece: «A responsabilidade da decisão de um barco de participar numa regata ou de continuar em regata é exclusivamente sua.» Ao participar, cada concorrente aceita que a vela é uma atividade com riscos inerentes, incluindo danos materiais, lesões ou morte. A AO, as comissões e os oficiais não aceitam qualquer responsabilidade por danos materiais, lesões pessoais ou morte, ocorridos antes, durante ou depois da prova.`));
+  sec('19',TT`SEGURO`,P(TT`Cada barco deverá estar coberto por uma apólice de seguro válida de responsabilidade civil contra terceiros, nos montantes mínimos legais${adrT(d.seguroMin)?TT` e de pelo menos **${adrT(d.seguroMin)}**`:''}, e de acidentes pessoais para os seus tripulantes.`));
+  sec('20',TT`DIREITOS DE IMAGEM E PROTEÇÃO DE DADOS`,P(TT`20.1 Ao participar, os concorrentes autorizam gratuitamente a AO e os seus patrocinadores a usar e divulgar imagens, sons e vídeos captados durante a prova.`),
+    P(TT`20.2 Os dados pessoais recolhidos na inscrição são tratados pela AO e pela ARVS só para a organização da prova e das classificações, segundo o Regulamento Geral sobre a Proteção de Dados (RGPD).`));
+  sec('21',TT`CÓDIGO DE ÉTICA`,P(TT`Os participantes, acompanhantes, treinadores, dirigentes, árbitros e todos os envolvidos cumprem o Código de Ética da FPV.`));
+  sec('22',TT`INFORMAÇÕES E CONTACTOS`,...(adrLinhas(d.contactos).length?adrLinhas(d.contactos).map(P):[P(TT`(por preencher)`)]),
+    ...adrLinhas(d.extra).map(P), so(adrLinhas(d.anexos).length,P(TT`Anexos: ${adrLinhas(d.anexos).join('; ')}.`)));
   return L;
 }
 const ADR_FALTA=[['nome','nome da regata'],['local','local'],['dia1','data de início'],['clube','clube organizador'],['osrCat','categoria OSR'],['vhf','canal VHF'],['inscData','data limite das inscrições'],['taxa','taxa de inscrição'],['confLocal','local da confirmação das inscrições'],['nRegatas','número de regatas'],['ultimaHora','hora limite do último dia'],['contactos','contactos']];
@@ -5120,7 +5224,7 @@ async function adrLer(st){
     if(!r.ok) E.err=r.code==='fn'?'O servidor ainda não tem o editor do Anúncio de Regata (falta implementar a versão nova no Apps Script).':r.code==='denied'?'Sem permissão para esta prova, ou a sessão expirou.':'Não foi possível ler ('+r.code+').';
     else { const base=!r.adr&&r.base?irCopia(r.base.dados):null; if(base){ ['dia1','dia2','inscData','confData','extra'].forEach(k=>delete base[k]); (base.programa||[]).forEach(x=>x.data=''); }
       const doCl={}; if(r.clube&&r.clube.dados) ADR_DO_CLUBE.forEach(k=>{ if(r.clube.dados[k]!=null&&r.clube.dados[k]!=='') doCl[k]=irCopia(r.clube.dados[k]); });
-      E.rec=r.adr||null; E.aprova=r.aprova!==false; E.dados=Object.assign(adrDefeito(st),r.adr?irCopia(r.adr.dados):Object.assign(doCl,base||{})); E.base=base?r.base.epoca:''; E.dirty=false; E.err=''; }
+      E.rec=r.adr||null; E.aprova=r.aprova!==false; E.dados=Object.assign(adrDefeito(st),r.adr?irCopia(r.adr.dados):Object.assign(doCl,base||{})); if(E.dados.traducoes&&r.adr&&r.adr.dados.en===undefined) E.dados.en=E.dados.es=true; delete E.dados.traducoes; E.base=base?r.base.epoca:''; E.dirty=false; E.err=''; }
   }catch(e){ E.err='Não foi possível ler: '+String(e&&e.message||e); }
   E.lido=true; E.busy=''; render();
 }
@@ -5141,9 +5245,10 @@ async function adrGravar(st,silencio){
 async function adrSubmeter(st){
   const E=adrEstado(st.id), falta=adrFalta(E.dados);
   if(falta.length){ V.msg=['err','Falta preencher: '+falta.join(', ')+'.']; render(); return; }
-  if(E.rec&&E.rec.pub&&!E.dirty&&!adrResumo(E.rec.pub.dados,E.dados,st)){ V.msg=['err','Não há alterações em relação ao Anúncio de Regata em vigor.']; render(); return; }
+  if(E.rec&&E.rec.pub&&!lgMudou(E.rec.pub.dados,E.dados)){ if(lgOn(E.dados).length&&!await lgPronto('adr',st)) return; if(lgPend('adr',st)) lgSo('adr',st); else { V.msg=['err','Não há alterações em relação ao Anúncio de Regata em vigor.']; render(); } return; }
+  if(!await lgPronto('adr',st)) return;
   if((E.dirty||!E.rec)&&!await adrGravar(st,true)) return;
-  if(E.aprova){ askConfirm(`Publicar ${E.rec.pub?'a alteração ao':'o'} Anúncio de Regata de ${st.name}? Fica logo público nos documentos e no quadro de avisos.`,()=>adrPublicar(st)); return; }
+  if(E.aprova){ askConfirm(`Publicar ${E.rec.pub?'a alteração ao':'o'} Anúncio de Regata de ${st.name}? Fica logo público nos documentos e no quadro de avisos${lgOn(E.dados).length?', em português'+(lgOn(E.dados).length>1?', inglês e espanhol':' e em '+lgLista(lgOn(E.dados))):''}.`,()=>adrPublicar(st)); return; }
   await adrPedir(st,'adrSubmeter',[E.rec.ver],'Submetido. Aguarda aprovação da ARVS ou do Presidente da Comissão de Regatas.');
 }
 async function adrPublicar(st){
@@ -5154,7 +5259,7 @@ async function adrPublicar(st){
     const bytes=await adrPdf(st,E.rec.dados,{versao:E.rec.pub?v:0});
     E.busy='';
     const r=await adrPedir(st,'adrPublicar',[E.rec.ver,u8b64(bytes),res],E.rec.pub?'Publicada a nova versão do Anúncio de Regata nos documentos e no quadro de avisos.':'Anúncio de Regata publicado nos documentos e no quadro de avisos.');
-    if(r.ok){ E.dados=irCopia(r.adr.dados); await recarregarEstado(); render(); }
+    if(r.ok){ E.dados=Object.assign(adrDefeito(st),irCopia(r.adr.dados)); await recarregarEstado(); render(); await lgDepois('adr',st); }
   }catch(e){ E.busy=''; V.msg=['err','Não foi possível criar o PDF: '+String(e&&e.message||e)]; render(); }
 }
 async function adrPrever(st){
@@ -5166,33 +5271,35 @@ async function adrPrever(st){
   render();
 }
 
+const dlHoje=ag=>DL==='pt'?ag.toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric'}):dlData([0,ag.getFullYear(),ag.getMonth()+1,ag.getDate()]);
 /* ---- PDF (jsPDF, como o aviso aos concorrentes das IR) ---- */
 async function adrPdf(st,d,op){
   const jsPDF=await pdfLib(), doc=new jsPDF({unit:'mm',format:'a4'});
   const [logo,arvs]=await Promise.all([irLogoPng(st.club&&Object.assign({},LOGO_BASE,S.logos||{})[st.club]),irLogoPng('https://campeonatoalgarve.github.io/velaligeira/logo-arvs.png')]);
   const PL=await patPdfLogos(st), rod=!!(PL.onde&&PL.onde.rodape&&PL.logos.length), lim=rod?258:275;
+  DL=op.lang||'pt'; try{ /* daqui para baixo não há esperas: a língua vale até ao fim */
   const ctx={y:20, cabe(h){ if(this.y+h>lim){ doc.addPage(); this.y=20; } }};
   const poe=(l,cx,cy,maxW,maxH)=>{ if(!l) return; const k=Math.min(maxW/l.w,maxH/l.h), w=l.w*k, h=l.h*k; doc.addImage(l.url,'PNG',cx-w/2,cy-h/2,w,h); };
   doc.setTextColor(0); poe(arvs,32,28,40,24); poe(logo,178,28,28,28);
   ctx.y=24; irPara(doc,ctx,`**${adrFim(d.nome)||st.name}**`,52,106,15,true); ctx.y+=1;
   irPara(doc,ctx,`${adrFim(d.local)} · ${adrDatas(d.dia1,d.dia2)}`,52,106,10,true); ctx.y=Math.max(ctx.y+4,46);
-  irCaixa(doc,ctx,['ANÚNCIO DE REGATA'+(op.versao>1?' · VERSÃO '+op.versao:'')],13);
-  if(adrFim(d.rankings)){ irPara(doc,ctx,`Prova pontuável para: **${adrFim(d.rankings)}**.`,15,180,10,true); ctx.y+=3; }
-  irPara(doc,ctx,'As notações [DP] significam que a penalização por infringir essa regra pode ser inferior à desclassificação, a critério da Comissão de Protestos.',15,180,8.5); ctx.y+=3;
+  irCaixa(doc,ctx,[TT`ANÚNCIO DE REGATA`+(op.versao>1?TT` · VERSÃO ${op.versao}`:'')],13);
+  if(adrFim(d.rankings)){ irPara(doc,ctx,TT`Prova pontuável para: **${adrFim(d.rankings)}**.`,15,180,10,true); ctx.y+=3; }
+  irPara(doc,ctx,TT`As notações [DP] significam que a penalização por infringir essa regra pode ser inferior à desclassificação, a critério da Comissão de Protestos.`,15,180,8.5); ctx.y+=3; if(op.lang){ irPara(doc,ctx,TT`Tradução do texto português. Em caso de conflito, prevalece a versão portuguesa.`,15,180,8.5); ctx.y+=3; }
   const sg=t=>String(t).replace(/≥/g,'>=').replace(/≤/g,'<='); /* o tipo de letra do PDF não tem ≥ nem ≤ */
   adrSecoes(JSON.parse(sg(JSON.stringify(d))),st).forEach(s=>{ ctx.y+=1.5; ctx.cabe(18); irPara(doc,ctx,`**${s.num}. ${s.tit}**`,15,180,10.5); ctx.y+=1.2;
     s.blocos.forEach(b=>{ if(b.t==='p'){ irPara(doc,ctx,b.text,20,175,10); ctx.y+=1.6; }
       else if(b.t==='li') b.items.forEach((it,i)=>{ ctx.cabe(5); doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(s.num==='2'||s.num==='4'?`${i+1})`:'•',22,ctx.y); irPara(doc,ctx,it+(s.num==='2'&&i<b.items.length-1?';':s.num==='2'||s.num==='4'?'.':''),28,167,10); ctx.y+=1; });
       else irTabela(doc,ctx,b,20,175); }); });
   ctx.y+=8; ctx.cabe(14); const ag=new Date();
-  irPara(doc,ctx,`**A Autoridade Organizadora** – ${adrFim(d.clube)}`,15,180,10); irPara(doc,ctx,ag.toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric'}),15,180,10);
-  if(PL.onde&&PL.onde.ultima&&PL.logos.length){ ctx.y+=8; ctx.cabe(40); irPara(doc,ctx,'**Patrocinadores**',15,180,10.5,true); ctx.y+=2; const por=6, linhas=[]; for(let i=0;i<PL.logos.length;i+=por) linhas.push(PL.logos.slice(i,i+por)); linhas.forEach(l=>{ ctx.cabe(24); patFaixa(doc,l,ctx.y,18); ctx.y+=24; }); }
+  irPara(doc,ctx,`**${TT`A Autoridade Organizadora`}** – ${adrFim(d.clube)}`,15,180,10); irPara(doc,ctx,dlHoje(ag),15,180,10);
+  if(PL.onde&&PL.onde.ultima&&PL.logos.length){ ctx.y+=8; ctx.cabe(40); irPara(doc,ctx,TT`**Patrocinadores**`,15,180,10.5,true); ctx.y+=2; const por=6, linhas=[]; for(let i=0;i<PL.logos.length;i+=por) linhas.push(PL.logos.slice(i,i+por)); linhas.forEach(l=>{ ctx.cabe(24); patFaixa(doc,l,ctx.y,18); ctx.y+=24; }); }
   const n=doc.internal.getNumberOfPages();
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setTextColor(90); doc.setFont('helvetica','normal'); doc.setFontSize(7.5);
     if(rod){ doc.setDrawColor(200); doc.setLineWidth(.2); doc.line(15,269,195,269); patFaixa(doc,PL.logos,271,12); }
-    doc.text(irWin(`${adrFim(d.nome)||st.name} · Anúncio de Regata${op.versao>1?' (versão '+op.versao+')':''}`),15,289); doc.text(`Página ${i} de ${n}`,195,289,{align:'right'}); doc.setTextColor(0);
-    if(op.previa){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:.22})); doc.setTextColor(204,26,26); doc.setFont('helvetica','bold'); doc.setFontSize(28); doc.text('PRÉ-VISUALIZAÇÃO – NÃO APROVADO',38,222,{angle:45}); doc.restoreGraphicsState(); } }
-  return new Uint8Array(doc.output('arraybuffer'));
+    doc.text(irWin(`${adrFim(d.nome)||st.name} · ${TT`Anúncio de Regata`}${op.versao>1?TT` (versão ${op.versao})`:''}`),15,289); doc.text(TT`Página ${i} de ${n}`,195,289,{align:'right'}); doc.setTextColor(0);
+    if(op.previa){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:.22})); doc.setTextColor(204,26,26); doc.setFont('helvetica','bold'); doc.setFontSize(28); doc.text(TT`PRÉ-VISUALIZAÇÃO – NÃO APROVADO`,38,222,{angle:45}); doc.restoreGraphicsState(); } }
+  return new Uint8Array(doc.output('arraybuffer')); } finally{ DL='pt'; }
 }
 
 /* ---- formulário ---- */
@@ -5235,7 +5342,7 @@ function secAdR(filt){
     <div>${inp('dia1','Data de início','type="date"')}${inp('dia2','Data de fim (vazio se for só um dia)','type="date"')}${inp('apoios','1.2 Apoios (opcional)','placeholder="ex.: Câmara Municipal de …, Marina de …"')}${inp('rankings','Pontua para (opcional)','placeholder="ex.: Campeonato do Algarve de Cruzeiros 2026/27"')}</div></div>
     <h3>Regras (2)</h3>${ADR_REGRAS_AJUDA}<div class="grid2"><div>${sel('osrCat','Categoria OSR',[['3','3 – costeira / offshore'],['4','4 – costeira junto à costa'],['5','5 – inshore']])}${inp('osrEd','Edição das OSR')}${inp('prazo903','Prazo da RRV 90.3(e), em horas','inputmode="numeric"')}</div>
     <div>${inp('regul','Regulamento do ranking (vazio se não pontuar)')}${inp('osrAlt','Alterações às OSR (opcional)')}${inp('altClasse','Alterações às regras ORC, RRV 87 (opcional)')}</div></div>
-    ${chk('rfev','A regata passa por águas espanholas (prescrições da RFEV)')}${chk('traducoes','Há versões em inglês e espanhol')}
+    ${chk('rfev','A regata passa por águas espanholas (prescrições da RFEV)')}
     <h3>Comunicação (3)</h3><div class="grid2">${inp('quadro','Quadro Oficial de Avisos')}${inp('vhf','Canal VHF','inputmode="numeric"')}</div>${chk('whatsapp','Grupo WhatsApp com os participantes')}
     <h3>Elegibilidade e classes (4)</h3><div class="grid2"><div>${inp('compMin','Comprimento mínimo (m)')}${inp('certHoras','Antecedência mínima do certificado (horas)','inputmode="numeric"')}</div>
     <div>${sel('grupos','Grupos ORC',[['reg','Grupos ORC do Campeonato do Algarve'],['proprios','Grupos próprios']])}${d.grupos==='proprios'?inp('gruposTxt','Grupos próprios e limites','placeholder="ex.: Grupo A CDL ≥ 10,00; Grupo B CDL < 10,00; Sportboat"'):''}${inp('minGrupo','Mínimo de barcos por grupo','inputmode="numeric"')}</div></div>
@@ -5266,7 +5373,7 @@ function secAdR(filt){
       <div class="row"><button class="pri" data-act="adraprovar" ${E.busy?'disabled':''}>Aprovar e publicar</button></div>
       <label class="fld" style="margin-top:12px"><span>Motivo (obrigatório para devolver)</span><textarea data-adrmotivo="1" rows="2">${esc(E.motivo||'')}</textarea></label><button class="warn" data-act="adrdevolver" ${E.busy?'disabled':''}>Devolver ao clube</button>`:''}
     ${fechado&&!E.aprova?'<p class="note">Aguarda a aprovação da ARVS ou do Presidente da Comissão de Regatas da prova.</p>':''}</div>`;
-  return tabs+estadoCard+(fechado?leitura:form)+patCartao(st)+acoes;
+  return tabs+estadoCard+(fechado?leitura:form)+patCartao(st)+lgCartao('adr',st,dis)+acoes;
 }
 function adrClick(a,t){
   const st=stage(V.stage); if(!st) return; const E=adrEstado(st.id);
@@ -5312,100 +5419,101 @@ const idrRegVazia=(n,p)=>({nome:'Regata '+n,data:p&&p.data||'',hora:p&&p.hora||'
 function idrDefeito(st,adr){
   const a=Object.assign(adrDefeito(st),adr||{}), d={}; Object.keys(IDR_DO_ADR).forEach(k=>d[k]=irCopia(a[k]==null?'':a[k]));
   const adv=(a.programa||[]).filter(x=>/advert|largada/i.test(x.oque||'')), n=Math.max(1,Math.min(12,parseInt(a.nRegatas,10)||1));
-  return Object.assign(d,{altAntes:'2 horas',altProg:'às 20h00 do dia anterior',oral:true, sinaisTerra:'',minSR:'30',
+  return Object.assign(d,{en:!!a.en,es:!!a.es,trad:irCopia(a.trad||{}), altAntes:'2 horas',altProg:'às 20h00 do dia anterior',oral:true, sinaisTerra:'',minSR:'30',
     bandeiras:[{c:'ORC e ORC Open',b:'Bandeira «Q»'}], desmarque:true, encurtar:true,
     balizas:[{b:'Largada',f:'',c:''},{b:'Desmarque',f:'',c:''},{b:'Percurso',f:'',c:''},{b:'Chegada',f:'',c:''}], bandeiraCR:'branca com as letras «CR»',
     linhaLargada:'o mastro com a bandeira da CR, no barco da CR, e a baliza de largada', linhaChegada:'o mastro com a bandeira azul, no barco da CR, e a baliza de chegada', minDNS:'10', ocsPen:'', milha:true,
     minProtesto:String(prazoMin(st.id)||60), salaAud:'', telefone:'', custos:false, navegacao:true, motor:true, barcos:'com uma bandeira branca com as letras «CR»', extra:'',
     regatas:Array.from({length:n},(_,i)=>idrRegVazia(i+1,adv[i]||adv[0])), anexos:[]}); }
 /* Lista única dos anexos: primeiro um por regata, depois os outros */
-const idrAnexos=d=>(d.regatas||[]).map(r=>({r,tit:adrT(r.nome)||'Regata'})).concat((d.anexos||[]).map(x=>({x,tit:adrT(x.titulo)||'(sem título)'}))).map((o,i)=>Object.assign(o,{n:i+1}));
+const idrAnexos=d=>(d.regatas||[]).map(r=>({r,tit:adrT(r.nome)||TT`Regata`})).concat((d.anexos||[]).map(x=>({x,tit:adrT(x.titulo)||TT`(sem título)`}))).map((o,i)=>Object.assign(o,{n:i+1}));
 /* aceita 6:30, 06:30, 6h30, 6h e 6 */
 const idrDurOk=h=>{ const m=/^(\d{1,2})\s*(?:[:hH.]\s*([0-5]\d)?)?$/.exec(adrT(h)); return m&&(+m[1]||+m[2])?m:null; };
-const idrDur=h=>{ const m=idrDurOk(h); return m?`${+m[1]}h${m[2]||'00'}`:'(por preencher)'; };
-const idrLimTxt=r=>r.limTipo==='hora'?`até às ${adrB(adrT(r.lim)?adrHora(r.lim):'')} de ${adrDataTxt(r.limData||r.data)}`:`**${idrDur(r.lim)}** depois do sinal de largada, em tempo real`;
+const idrDur=h=>{ const m=idrDurOk(h); return m?`${+m[1]}h${m[2]||'00'}`:TT`(por preencher)`; };
+const idrLimTxt=r=>r.limTipo==='hora'?TT`até às ${adrB(adrT(r.lim)?adrHora(r.lim):'')} de ${adrDataTxt(r.limData||r.data)}`:TT`**${idrDur(r.lim)}** depois do sinal de largada, em tempo real`;
 /* Texto: serve a pré-visualização, o PDF e as diferenças. Mesmo formato do Anúncio: [{num,tit,blocos}] */
 function idrSecoes(d){
   const P=text=>({t:'p',text}), LI=items=>({t:'li',items}), T=(head,rows)=>({t:'tab',head,rows}), L=[], so=(c,x)=>c?x:null;
   /* os números são postos aqui: as cláusulas opcionais ficam no fim de cada ponto, para não mexerem com os números das outras */
   const sec=(tit,...b)=>{ const num=String(L.length+1); let k=0; L.push({num,tit,blocos:b.flat().filter(Boolean).map(x=>x.t==='p'&&!x.livre?{t:'p',text:`${num}.${++k} ${x.text}`}:x)}); };
-  const A=idrAnexos(d), nr=(d.regatas||[]).length, vhf=adrT(d.vhf)||'(por preencher)', q=adrFim(d.quadro)||ADR_URL, tel=adrFim(d.telefone), faixa=nr>1?`Anexos 1 ${nr===2?"e":"a"} ${nr}`:'Anexo 1';
-  sec('ORGANIZAÇÃO E REGRAS',
-    P(`A Autoridade Organizadora (AO) é o ${adrB(d.clube)}${adrFim(d.coorg)?`, em conjunto com ${adrB(d.coorg)}`:''}, com o apoio da Federação Portuguesa de Vela (FPV) e da Associação Regional de Vela do Sul (ARVS).`),
-    P(`A prova é disputada de acordo com as regras, tal como definidas nas Regras de Regata à Vela (RRV) 2025-2028, e com as indicadas no ponto 2 do Anúncio de Regata (AdR), incluindo as Offshore Special Regulations (OSR), Categoria **${adrT(d.osrCat)||'(por preencher)'}**.`),
-    P('Entre o pôr e o nascer do sol oficiais, a Parte 2 das RRV é substituída pelas regras de rumo do Regulamento Internacional para Evitar Abalroamentos no Mar (RIEAM).'),
-    P('Em caso de conflito entre o AdR e estas Instruções de Regata (IR), prevalecem as IR. Isto altera a RRV 63.5(c).'),
-    so(d.rfev,P('Em águas espanholas aplicam-se também as prescrições da Real Federación Española de Vela (RFEV), segundo a RRV 88.1.')));
-  sec('CLASSES E GRUPOS',P('As classes são ORC e ORC Open. Os grupos são os indicados no AdR.'),P('A constituição final dos grupos é publicada no Quadro Oficial de Avisos (QOA) antes do primeiro sinal de advertência.'));
-  sec('AVISOS AOS CONCORRENTES',P(`Os avisos aos concorrentes são publicados no QOA, que é online, em ${q}.`),so(d.whatsapp,P('O grupo WhatsApp da prova serve só de apoio e não substitui o QOA.')));
-  sec('ALTERAÇÕES ÀS INSTRUÇÕES DE REGATA',P(`Qualquer alteração às IR é publicada no QOA pelo menos ${adrB(d.altAntes)} antes do primeiro sinal de advertência do dia em que entra em vigor. As alterações ao programa são publicadas até ${adrB(d.altProg)}.`),
-    so(d.oral,P(`Na água, a Comissão de Regatas (CR) pode alterar as IR oralmente, por VHF, no canal **${vhf}**, comunicando a alteração a todos os barcos antes do sinal de advertência (RRV 90.2(c)).`)));
-  sec('COMUNICAÇÕES E SINAIS EM TERRA',P(`A CR comunica com os barcos por VHF, no canal **${vhf}**. [DP] Todos os barcos têm um rádio VHF a funcionar e mantêm escuta permanente nesse canal enquanto em regata.`),
-    P('[DP] Exceto em emergência, um barco em regata não faz nem recebe comunicações de voz ou dados que não estejam disponíveis para todos os barcos. Esta restrição aplica-se também a telemóveis.'),
-    P('A CR pode dar por VHF a contagem da largada e os números de vela dos barcos em infração. A falta, o atraso ou a má receção de uma comunicação por VHF não é fundamento para reparação. Isto altera a RRV 61.4(b).'),
-    P(adrFim(d.sinaisTerra)?`Os sinais em terra são expostos ${adrB(d.sinaisTerra)}. Com a bandeira SR em terra, «1 minuto» é substituído por «não menos de ${adrT(d.minSR)||'30'} minutos» no sinal de regata SR.`:'Não são feitos sinais em terra. Um diferimento em terra é publicado no QOA.'));
-  const prog=(d.programa||[]).filter(x=>adrT(x.oque)).map(x=>[/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')?irDM(x.data):'(data)',adrHora(x.hora),adrT(x.oque)]);
-  sec('PROGRAMA',P('Programa desportivo (hora local):'),T(['Data','Hora','Acontecimento'],prog),P(`Estão previstas **${adrT(d.nRegatas)||'(por preencher)'}** regata(s).`),
-    P(`No último dia de regatas não haverá sinal de advertência depois das ${adrB(adrT(d.ultimaHora)?adrHora(d.ultimaHora):'')}.`),
-    ...(adrLinhas(d.social).length?[P('Programa social:'),LI(adrLinhas(d.social))]:[]));
-  sec('BANDEIRAS DE CLASSE',P('As bandeiras de classe, usadas como sinal de advertência, são:'),T(['Classe(s)','Bandeira'],(d.bandeiras||[]).map(r=>[adrT(r.c),adrT(r.b)])));
-  sec('ÁREA DE REGATA E PERCURSOS',P(`A área de regata é ${adrFim(d.area)?adrB(d.area):'a indicada nos anexos'}.`),
-    P(`O percurso de cada regata, a ordem e o lado de passagem das balizas, as linhas de largada e de chegada e o tempo limite estão ${nr>1?'nos':'no'} ${faixa}.`),
-    P(d.encurtar?'O percurso pode ser encurtado em qualquer baliza de rondagem ou linha que os barcos tenham de cruzar (RRV 32.2).':'Os percursos não são encurtados. Isto altera a RRV 32.'),
-    so(d.desmarque,P('Pode haver uma baliza de desmarque depois da largada. Antes ou com o sinal de advertência, o barco da CR exibe uma bandeira vermelha se essa baliza for deixada por bombordo, ou verde se for deixada por estibordo. Sem nenhuma destas bandeiras, não há baliza de desmarque.')),
-    ...A.filter(o=>o.x).map(o=>P(`O Anexo ${o.n} (${o.tit}) faz parte destas IR.`)));
-  const bal=(d.balizas||[]).filter(r=>adrT(r.b)&&(adrT(r.f)||adrT(r.c))&&(d.desmarque||!/desmarque/i.test(r.b)));
-  sec('BALIZAS',...(bal.length?[P('As balizas são:'),T(['Baliza','Forma','Cor'],bal.map(r=>[adrT(r.b),adrT(r.f),adrT(r.c)]))]:[P('As balizas são as indicadas nos anexos.')]),P('As boias de navegação, os farolins e as outras marcas fixas usadas como balizas são os indicados nos anexos.'));
-  sec('LARGADA',P('As regatas largam segundo a RRV 26, com estes sinais:'),T(['Minutos antes da largada','Sinal visual','Sinal sonoro','Significado'],[['5','Bandeira da classe','Um','Sinal de advertência'],['4','P, I, Z, Z com I, U ou bandeira negra','Um','Sinal de preparação'],['1','Bandeira de preparação arriada','Um longo','Um minuto'],['0','Bandeira da classe arriada','Um','Sinal de largada']]),
-    P(`Salvo indicação diferente no anexo da regata, a linha de largada é entre ${adrB(d.linhaLargada)}. A bandeira da CR é ${adrFim(d.bandeiraCR)||'(por preencher)'}.`),
-    P('[DP] Os barcos cujo sinal de advertência ainda não foi feito mantêm-se afastados da área de largada e dos barcos que estão a largar.'),
-    P(`Um barco que não largue nos **${adrT(d.minDNS)||'10'} minutos** a seguir ao seu sinal de largada é pontuado DNS sem audiência. Isto altera as RRV A5.1 e A5.2.`),
-    P('As chamadas individuais e gerais são feitas segundo a RRV 29.'),
-    so(adrFim(d.ocsPen),P(`Um barco que esteja do lado do percurso da linha no sinal de largada e não regresse para largar, mas complete o percurso, recebe sem audiência, em vez da pontuação OCS, esta penalização: ${adrB(d.ocsPen)}. Isto altera as RRV 29.1, A5.1 e A5.2.`)));
-  sec('CHEGADA',P(`Salvo indicação diferente no anexo da regata, a linha de chegada é entre ${adrB(d.linhaChegada)}.`),
-    so(d.milha,P(`[NP][DP] Cada barco avisa a CR por VHF, no canal **${vhf}**, quando estiver a cerca de 1 milha da linha de chegada, e indica o nome e o número de vela ao cruzá-la.`)));
-  sec('SISTEMA DE PENALIZAÇÃO',P(d.penal==='1'?'A RRV 44.1 é alterada: a penalização de Duas Voltas é substituída pela penalização de Uma Volta.':'Aplica-se a penalização de Duas Voltas (RRV 44.1).'),
-    P('A penalização por infringir uma regra assinalada com [DP] é decidida pela Comissão de Protestos (CP) e pode ser inferior à desclassificação (RRV 64). A abreviatura é DPI.'),
-    so(adrT(d.scp),P(`Pode ser usada a Penalização de Pontuação da RRV 44.3, de **${adrT(d.scp)} %**.`)));
-  sec('TEMPO LIMITE',P(`O tempo limite de cada regata está no seu anexo. Um barco que não chegue dentro do tempo limite é pontuado DNF sem audiência. Isto altera as RRV 35, A5.1 e A5.2.`));
-  sec('PROTESTOS E PEDIDOS DE REPARAÇÃO',P(`Um barco que pretenda protestar avisa a CR logo que cruze a linha de chegada, indicando o número de vela do barco protestado. Se não chegar, avisa-a na primeira oportunidade razoável. Isto altera a RRV 60.2.`),
-    P(`Os protestos e os pedidos de reparação ou de reabertura são entregues na página do campeonato (${ADR_URL}), dentro do tempo limite. Em caso de falha informática, podem ser entregues por escrito à CR.`),
-    P(`O tempo limite para protestar é de **${adrT(d.minProtesto)||'60'} minutos** depois da chegada do último barco na última regata do dia, ou depois de a CR assinalar que não há mais regatas nesse dia, o que for mais tarde. A hora limite é publicada no QOA.`),
-    P(`As audiências são marcadas no QOA, até 30 minutos depois do tempo limite para protestar, com a hora e o local${adrFim(d.salaAud)?`. Em princípio, realizam-se ${adrB(d.salaAud)}`:''}.`),
-    P('Os protestos da CR e da CP são publicados no QOA dentro do tempo limite para protestar, para informar os barcos (RRV 60.2).'),
-    P('No último dia de regatas, um pedido de reparação baseado numa decisão da CP e um pedido de reabertura são entregues até 30 minutos depois de a decisão ser publicada ou comunicada. Isto altera as RRV 61.2 e 63.7(b).'),
-    P('A infração a uma regra assinalada com [NP] não é fundamento para protesto por um barco. Isto altera a RRV 60.1.'));
-  const met=d.metodo==='texto'?adrB(d.metodoTxt):'**'+ADR_METODO[d.metodo==='tot'?'tot':'tod']+'**';
-  sec('PONTUAÇÃO',P('Aplica-se o Sistema de Pontuação Baixa do Apêndice A das RRV.'),P(`Tempo corrigido de cada regata: ${met}. A CR pode alterar o método antes do sinal de advertência, avisando todos os barcos.`),
-    P(`É necessário completar **${adrT(d.minRegatas)||'1'}** regata(s) para validar a prova.`),P(adrFim(d.descartes)?`Descartes: ${adrFim(d.descartes)}.`:'Não há descartes: a pontuação de cada barco é o total das suas pontuações. Isto altera a RRV A2.1.'),
-    so(adrFim(d.coef),P(`Coeficientes: ${adrFim(d.coef)}.`)),so(adrT(d.prologo),P(`A falta de participação no prólogo, ou uma pontuação DNC, DNF, RET, DSQ ou DNE no prólogo, penaliza em **${adrT(d.prologo)} %** o tempo corrigido da ${adrFim(d.prologoNome)||'regata principal'}.`)));
-  sec('SEGURANÇA',P(`[DP] Um barco que se retire avisa a CR logo que possível, por VHF, no canal **${vhf}**${tel?`, ou pelo telefone **${tel}**`:''}.`),
-    P('Se a CR exibir a bandeira V com um sinal sonoro, todos os barcos ficam à escuta no canal da CR para receber instruções de busca e salvamento (RRV 37).'),
-    P('[DP] Cada barco leva a bordo e a funcionar o equipamento da categoria OSR indicada em 1.2.'),
-    so(d.navegacao,P('Cada barco consulta, antes de sair, os avisos à navegação do Instituto Hidrográfico (www.hidrografico.pt) e os avisos da Autoridade Marítima Nacional (www.amn.pt).')),
-    so(d.custos,P('Se, por um barco não cumprir a instrução 16.1, for iniciada uma operação de busca e salvamento, os custos são da responsabilidade desse barco.')),
-    so(adrFim(d.tracking),P(`[DP] É obrigatório o sistema de seguimento ${adrB(d.tracking)}. Cada barco mantém-no ligado, com bateria suficiente, desde antes da largada até à chegada (RRV 56).`)),
-    so(d.motor,P('[DP] O motor só pode ser usado para socorrer uma pessoa ao mar, prestar assistência ou em emergência grave, e para carregar baterias ou acionar bombas sempre em ponto morto. Qualquer uso em regata é comunicado à CR à chegada.')));
-  sec('SUBSTITUIÇÃO DE TRIPULANTES OU EQUIPAMENTO',P('[DP] A substituição de tripulantes só é permitida com a aprovação prévia da CR, por escrito.'),P('[DP] A substituição de equipamento danificado ou perdido só é permitida com a aprovação da CR. O pedido é feito na primeira oportunidade razoável.'));
-  sec('INSPEÇÃO E SELAGEM',P('[DP] Um barco ou equipamento pode ser inspecionado a qualquer momento, na água ou em terra, para verificar as regras de classe, as OSR e estas IR.'),
-    ...(adrFim(d.selagem)?[P(`[DP] Os motores dos barcos ORC são selados ${adrB(d.selagem)}. O selo é retirado por um membro da CR depois da chegada.`),P('[DP] Um barco que quebre o selo do motor comunica-o à CR logo que possível, com a hora e o motivo.')]:[]));
-  sec('BARCOS OFICIAIS',P(`Os barcos oficiais são identificados ${adrB(d.barcos)}.`));
-  sec('LIXO',P('Não se deita lixo à água (RRV 47). O lixo pode ser entregue nos barcos oficiais ou em terra.'));
-  const pm=adrLinhas(d.premios).concat(d.premiosOpen?['3 primeiros da classificação ORC Open']:[]);
-  sec('PRÉMIOS',P('Serão atribuídos prémios a:'),LI(pm.length?pm:['(por preencher)']));
-  sec('DECLARAÇÃO DE RISCO',P('A RRV 3 estabelece: «A responsabilidade da decisão de um barco de participar numa regata ou de continuar em regata é exclusivamente sua.» Ao participar, cada concorrente aceita que a vela é uma atividade com riscos inerentes. A AO, as comissões e os oficiais não aceitam qualquer responsabilidade por danos materiais, lesões pessoais ou morte, ocorridos antes, durante ou depois da prova.'));
-  sec('SEGURO',P(`Cada barco está coberto por uma apólice de seguro válida de responsabilidade civil contra terceiros, nos montantes mínimos legais${adrT(d.seguroMin)?` e de pelo menos **${adrT(d.seguroMin)}**`:''}, e de acidentes pessoais para os seus tripulantes.`));
-  sec('CONTACTOS',...(adrLinhas(d.contactos).length?adrLinhas(d.contactos):['(por preencher)']).map(x=>({t:'p',text:x,livre:1})));
-  if(adrLinhas(d.extra).length) sec('INSTRUÇÕES ADICIONAIS',...adrLinhas(d.extra).map(P));
+  const A=idrAnexos(d), nr=(d.regatas||[]).length, vhf=adrT(d.vhf)||TT`(por preencher)`, q=adrFim(d.quadro)||ADR_URL, tel=adrFim(d.telefone), faixa=nr===2?TT`Anexos 1 e 2`:nr>2?TT`Anexos 1 a ${nr}`:TT`Anexo 1`;
+  sec(TT`ORGANIZAÇÃO E REGRAS`,
+    P(TT`A Autoridade Organizadora (AO) é o ${adrB(d.clube)}${adrFim(d.coorg)?TT`, em conjunto com ${adrB(d.coorg)}`:''}, com o apoio da Federação Portuguesa de Vela (FPV) e da Associação Regional de Vela do Sul (ARVS).`),
+    P(TT`A prova é disputada de acordo com as regras, tal como definidas nas Regras de Regata à Vela (RRV) 2025-2028, e com as indicadas no ponto 2 do Anúncio de Regata (AdR), incluindo as Offshore Special Regulations (OSR), Categoria **${adrT(d.osrCat)||TT`(por preencher)`}**.`),
+    P(TT`Entre o pôr e o nascer do sol oficiais, a Parte 2 das RRV é substituída pelas regras de rumo do Regulamento Internacional para Evitar Abalroamentos no Mar (RIEAM).`),
+    P(TT`Em caso de conflito entre o AdR e estas Instruções de Regata (IR), prevalecem as IR. Isto altera a RRV 63.5(c).`),
+    P(TT`Se estas IR forem publicadas também noutras línguas, em caso de conflito prevalece a versão portuguesa.`),
+    so(d.rfev,P(TT`Em águas espanholas aplicam-se também as prescrições da Real Federación Española de Vela (RFEV), segundo a RRV 88.1.`)));
+  sec(TT`CLASSES E GRUPOS`,P(TT`As classes são ORC e ORC Open. Os grupos são os indicados no AdR.`),P(TT`A constituição final dos grupos é publicada no Quadro Oficial de Avisos (QOA) antes do primeiro sinal de advertência.`));
+  sec(TT`AVISOS AOS CONCORRENTES`,P(TT`Os avisos aos concorrentes são publicados no QOA, que é online, em ${q}.`),so(d.whatsapp,P(TT`O grupo WhatsApp da prova serve só de apoio e não substitui o QOA.`)));
+  sec(TT`ALTERAÇÕES ÀS INSTRUÇÕES DE REGATA`,P(TT`Qualquer alteração às IR é publicada no QOA pelo menos ${adrB(d.altAntes)} antes do primeiro sinal de advertência do dia em que entra em vigor. As alterações ao programa são publicadas até ${adrB(d.altProg)}.`),
+    so(d.oral,P(TT`Na água, a Comissão de Regatas (CR) pode alterar as IR oralmente, por VHF, no canal **${vhf}**, comunicando a alteração a todos os barcos antes do sinal de advertência (RRV 90.2(c)).`)));
+  sec(TT`COMUNICAÇÕES E SINAIS EM TERRA`,P(TT`A CR comunica com os barcos por VHF, no canal **${vhf}**. [DP] Todos os barcos têm um rádio VHF a funcionar e mantêm escuta permanente nesse canal enquanto em regata.`),
+    P(TT`[DP] Exceto em emergência, um barco em regata não faz nem recebe comunicações de voz ou dados que não estejam disponíveis para todos os barcos. Esta restrição aplica-se também a telemóveis.`),
+    P(TT`A CR pode dar por VHF a contagem da largada e os números de vela dos barcos em infração. A falta, o atraso ou a má receção de uma comunicação por VHF não é fundamento para reparação. Isto altera a RRV 61.4(b).`),
+    P(adrFim(d.sinaisTerra)?TT`Os sinais em terra são expostos ${adrB(d.sinaisTerra)}. Com a bandeira SR em terra, «1 minuto» é substituído por «não menos de ${adrT(d.minSR)||'30'} minutos» no sinal de regata SR.`:TT`Não são feitos sinais em terra. Um diferimento em terra é publicado no QOA.`));
+  const prog=(d.programa||[]).filter(x=>adrT(x.oque)).map(x=>[/^\d{4}-\d{2}-\d{2}$/.test(x.data||'')?irDM(x.data):TT`(data)`,adrHora(x.hora),adrT(x.oque)]);
+  sec(TT`PROGRAMA`,P(TT`Programa desportivo (hora local):`),T([TT`Data`,TT`Hora`,TT`Acontecimento`],prog),P(TT`Estão previstas **${adrT(d.nRegatas)||TT`(por preencher)`}** regata(s).`),
+    P(TT`No último dia de regatas não haverá sinal de advertência depois das ${adrB(adrT(d.ultimaHora)?adrHora(d.ultimaHora):'')}.`),
+    ...(adrLinhas(d.social).length?[P(TT`Programa social:`),LI(adrLinhas(d.social))]:[]));
+  sec(TT`BANDEIRAS DE CLASSE`,P(TT`As bandeiras de classe, usadas como sinal de advertência, são:`),T([TT`Classe(s)`,TT`Bandeira`],(d.bandeiras||[]).map(r=>[adrT(r.c),adrT(r.b)])));
+  sec(TT`ÁREA DE REGATA E PERCURSOS`,P(TT`A área de regata é ${adrFim(d.area)?adrB(d.area):TT`a indicada nos anexos`}.`),
+    P(TT`O percurso de cada regata, a ordem e o lado de passagem das balizas, as linhas de largada e de chegada e o tempo limite estão ${nr>1?'nos':'no'} ${faixa}.`),
+    P(d.encurtar?TT`O percurso pode ser encurtado em qualquer baliza de rondagem ou linha que os barcos tenham de cruzar (RRV 32.2).`:TT`Os percursos não são encurtados. Isto altera a RRV 32.`),
+    so(d.desmarque,P(TT`Pode haver uma baliza de desmarque depois da largada. Antes ou com o sinal de advertência, o barco da CR exibe uma bandeira vermelha se essa baliza for deixada por bombordo, ou verde se for deixada por estibordo. Sem nenhuma destas bandeiras, não há baliza de desmarque.`)),
+    ...A.filter(o=>o.x).map(o=>P(TT`O Anexo ${o.n} (${o.tit}) faz parte destas IR.`)));
+  const bal=(d.balizas||[]).filter(r=>adrT(r.b)&&(adrT(r.f)||adrT(r.c))&&(d.desmarque||!(r.dm==null?/desmarque/i.test(r.b):r.dm)));
+  sec(TT`BALIZAS`,...(bal.length?[P(TT`As balizas são:`),T([TT`Baliza`,TT`Forma`,TT`Cor`],bal.map(r=>[adrT(r.b),adrT(r.f),adrT(r.c)]))]:[P(TT`As balizas são as indicadas nos anexos.`)]),P(TT`As boias de navegação, os farolins e as outras marcas fixas usadas como balizas são os indicados nos anexos.`));
+  sec(TT`LARGADA`,P(TT`As regatas largam segundo a RRV 26, com estes sinais:`),T([TT`Minutos antes da largada`,TT`Sinal visual`,TT`Sinal sonoro`,TT`Significado`],[['5',TT`Bandeira da classe`,TT`Um`,TT`Sinal de advertência`],['4',TT`P, I, Z, Z com I, U ou bandeira negra`,TT`Um`,TT`Sinal de preparação`],['1',TT`Bandeira de preparação arriada`,TT`Um longo`,TT`Um minuto`],['0',TT`Bandeira da classe arriada`,TT`Um`,TT`Sinal de largada`]]),
+    P(TT`Salvo indicação diferente no anexo da regata, a linha de largada é entre ${adrB(d.linhaLargada)}. A bandeira da CR é ${adrFim(d.bandeiraCR)||TT`(por preencher)`}.`),
+    P(TT`[DP] Os barcos cujo sinal de advertência ainda não foi feito mantêm-se afastados da área de largada e dos barcos que estão a largar.`),
+    P(TT`Um barco que não largue nos **${adrT(d.minDNS)||'10'} minutos** a seguir ao seu sinal de largada é pontuado DNS sem audiência. Isto altera as RRV A5.1 e A5.2.`),
+    P(TT`As chamadas individuais e gerais são feitas segundo a RRV 29.`),
+    so(adrFim(d.ocsPen),P(TT`Um barco que esteja do lado do percurso da linha no sinal de largada e não regresse para largar, mas complete o percurso, recebe sem audiência, em vez da pontuação OCS, esta penalização: ${adrB(d.ocsPen)}. Isto altera as RRV 29.1, A5.1 e A5.2.`)));
+  sec(TT`CHEGADA`,P(TT`Salvo indicação diferente no anexo da regata, a linha de chegada é entre ${adrB(d.linhaChegada)}.`),
+    so(d.milha,P(TT`[NP][DP] Cada barco avisa a CR por VHF, no canal **${vhf}**, quando estiver a cerca de 1 milha da linha de chegada, e indica o nome e o número de vela ao cruzá-la.`)));
+  sec(TT`SISTEMA DE PENALIZAÇÃO`,P(d.penal==='1'?TT`A RRV 44.1 é alterada: a penalização de Duas Voltas é substituída pela penalização de Uma Volta.`:TT`Aplica-se a penalização de Duas Voltas (RRV 44.1).`),
+    P(TT`A penalização por infringir uma regra assinalada com [DP] é decidida pela Comissão de Protestos (CP) e pode ser inferior à desclassificação (RRV 64). A abreviatura é DPI.`),
+    so(adrT(d.scp),P(TT`Pode ser usada a Penalização de Pontuação da RRV 44.3, de **${adrT(d.scp)} %**.`)));
+  sec(TT`TEMPO LIMITE`,P(TT`O tempo limite de cada regata está no seu anexo. Um barco que não chegue dentro do tempo limite é pontuado DNF sem audiência. Isto altera as RRV 35, A5.1 e A5.2.`));
+  sec(TT`PROTESTOS E PEDIDOS DE REPARAÇÃO`,P(TT`Um barco que pretenda protestar avisa a CR logo que cruze a linha de chegada, indicando o número de vela do barco protestado. Se não chegar, avisa-a na primeira oportunidade razoável. Isto altera a RRV 60.2.`),
+    P(TT`Os protestos e os pedidos de reparação ou de reabertura são entregues na página do campeonato (${ADR_URL}), dentro do tempo limite. Em caso de falha informática, podem ser entregues por escrito à CR.`),
+    P(TT`O tempo limite para protestar é de **${adrT(d.minProtesto)||'60'} minutos** depois da chegada do último barco na última regata do dia, ou depois de a CR assinalar que não há mais regatas nesse dia, o que for mais tarde. A hora limite é publicada no QOA.`),
+    P(TT`As audiências são marcadas no QOA, até 30 minutos depois do tempo limite para protestar, com a hora e o local${adrFim(d.salaAud)?TT`. Em princípio, realizam-se ${adrB(d.salaAud)}`:''}.`),
+    P(TT`Os protestos da CR e da CP são publicados no QOA dentro do tempo limite para protestar, para informar os barcos (RRV 60.2).`),
+    P(TT`No último dia de regatas, um pedido de reparação baseado numa decisão da CP e um pedido de reabertura são entregues até 30 minutos depois de a decisão ser publicada ou comunicada. Isto altera as RRV 61.2 e 63.7(b).`),
+    P(TT`A infração a uma regra assinalada com [NP] não é fundamento para protesto por um barco. Isto altera a RRV 60.1.`));
+  const met=d.metodo==='texto'?adrB(d.metodoTxt):'**'+adrMetodo(d.metodo)+'**';
+  sec(TT`PONTUAÇÃO`,P(TT`Aplica-se o Sistema de Pontuação Baixa do Apêndice A das RRV.`),P(TT`Tempo corrigido de cada regata: ${met}. A CR pode alterar o método antes do sinal de advertência, avisando todos os barcos.`),
+    P(TT`É necessário completar **${adrT(d.minRegatas)||'1'}** regata(s) para validar a prova.`),P(adrFim(d.descartes)?TT`Descartes: ${adrFim(d.descartes)}.`:TT`Não há descartes: a pontuação de cada barco é o total das suas pontuações. Isto altera a RRV A2.1.`),
+    so(adrFim(d.coef),P(TT`Coeficientes: ${adrFim(d.coef)}.`)),so(adrT(d.prologo),P(TT`A falta de participação no prólogo, ou uma pontuação DNC, DNF, RET, DSQ ou DNE no prólogo, penaliza em **${adrT(d.prologo)} %** o tempo corrigido da ${adrFim(d.prologoNome)||TT`regata principal`}.`)));
+  sec(TT`SEGURANÇA`,P(TT`[DP] Um barco que se retire avisa a CR logo que possível, por VHF, no canal **${vhf}**${tel?TT`, ou pelo telefone **${tel}**`:''}.`),
+    P(TT`Se a CR exibir a bandeira V com um sinal sonoro, todos os barcos ficam à escuta no canal da CR para receber instruções de busca e salvamento (RRV 37).`),
+    P(TT`[DP] Cada barco leva a bordo e a funcionar o equipamento da categoria OSR indicada em 1.2.`),
+    so(d.navegacao,P(TT`Cada barco consulta, antes de sair, os avisos à navegação do Instituto Hidrográfico (www.hidrografico.pt) e os avisos da Autoridade Marítima Nacional (www.amn.pt).`)),
+    so(d.custos,P(TT`Se, por um barco não cumprir a instrução 16.1, for iniciada uma operação de busca e salvamento, os custos são da responsabilidade desse barco.`)),
+    so(adrFim(d.tracking),P(TT`[DP] É obrigatório o sistema de seguimento ${adrB(d.tracking)}. Cada barco mantém-no ligado, com bateria suficiente, desde antes da largada até à chegada (RRV 56).`)),
+    so(d.motor,P(TT`[DP] O motor só pode ser usado para socorrer uma pessoa ao mar, prestar assistência ou em emergência grave, e para carregar baterias ou acionar bombas sempre em ponto morto. Qualquer uso em regata é comunicado à CR à chegada.`)));
+  sec(TT`SUBSTITUIÇÃO DE TRIPULANTES OU EQUIPAMENTO`,P(TT`[DP] A substituição de tripulantes só é permitida com a aprovação prévia da CR, por escrito.`),P(TT`[DP] A substituição de equipamento danificado ou perdido só é permitida com a aprovação da CR. O pedido é feito na primeira oportunidade razoável.`));
+  sec(TT`INSPEÇÃO E SELAGEM`,P(TT`[DP] Um barco ou equipamento pode ser inspecionado a qualquer momento, na água ou em terra, para verificar as regras de classe, as OSR e estas IR.`),
+    ...(adrFim(d.selagem)?[P(TT`[DP] Os motores dos barcos ORC são selados ${adrB(d.selagem)}. O selo é retirado por um membro da CR depois da chegada.`),P(TT`[DP] Um barco que quebre o selo do motor comunica-o à CR logo que possível, com a hora e o motivo.`)]:[]));
+  sec(TT`BARCOS OFICIAIS`,P(TT`Os barcos oficiais são identificados ${adrB(d.barcos)}.`));
+  sec(TT`LIXO`,P(TT`Não se deita lixo à água (RRV 47). O lixo pode ser entregue nos barcos oficiais ou em terra.`));
+  const pm=adrLinhas(d.premios).concat(d.premiosOpen?[TT`3 primeiros da classificação ORC Open`]:[]);
+  sec(TT`PRÉMIOS`,P(TT`Serão atribuídos prémios a:`),LI(pm.length?pm:[TT`(por preencher)`]));
+  sec(TT`DECLARAÇÃO DE RISCO`,P(TT`A RRV 3 estabelece: «A responsabilidade da decisão de um barco de participar numa regata ou de continuar em regata é exclusivamente sua.» Ao participar, cada concorrente aceita que a vela é uma atividade com riscos inerentes. A AO, as comissões e os oficiais não aceitam qualquer responsabilidade por danos materiais, lesões pessoais ou morte, ocorridos antes, durante ou depois da prova.`));
+  sec(TT`SEGURO`,P(TT`Cada barco está coberto por uma apólice de seguro válida de responsabilidade civil contra terceiros, nos montantes mínimos legais${adrT(d.seguroMin)?TT` e de pelo menos **${adrT(d.seguroMin)}**`:''}, e de acidentes pessoais para os seus tripulantes.`));
+  sec(TT`CONTACTOS`,...(adrLinhas(d.contactos).length?adrLinhas(d.contactos):[TT`(por preencher)`]).map(x=>({t:'p',text:x,livre:1})));
+  if(adrLinhas(d.extra).length) sec(TT`INSTRUÇÕES ADICIONAIS`,...adrLinhas(d.extra).map(P));
   return L;
 }
 /* Linhas de um anexo: [rótulo, texto] */
 function idrAnexoLin(o){ if(o.x) return adrT(o.x.texto).split(/\n+/).filter(t=>t.trim()).map(t=>['',t.trim()]); const r=o.r, L=[];
-  L.push(['Sinal de advertência',`${adrB(adrDataTxt(r.data))}, às ${adrB(adrT(r.hora)?adrHora(r.hora):'')}`]);
-  adrT(r.percurso).split(/\n+/).map(t=>t.trim()).filter(Boolean).forEach((t,i)=>L.push([i?'':'Percurso',t])); if(!adrT(r.percurso)) L.push(['Percurso',r.mapa?'ver o mapa':'(por preencher)']);
-  if(adrT(r.dist)) L.push(['Distância aproximada',adrT(r.dist)+' milhas']);
-  L.push(['Linha de largada',adrT(r.largada)||'a da instrução 10.2'],['Linha de chegada',adrT(r.chegada)||'a da instrução 11.1'],['Tempo limite',idrLimTxt(r)]);
-  adrLinhas(r.notas).forEach((t,i)=>L.push([i?'':'Notas',t+'.'])); return L; }
+  L.push([TT`Sinal de advertência`,TT`${adrB(adrDataTxt(r.data))}, às ${adrB(adrT(r.hora)?adrHora(r.hora):'')}`]);
+  adrT(r.percurso).split(/\n+/).map(t=>t.trim()).filter(Boolean).forEach((t,i)=>L.push([i?'':TT`Percurso`,t])); if(!adrT(r.percurso)) L.push([TT`Percurso`,r.mapa?TT`ver o mapa`:TT`(por preencher)`]);
+  if(adrT(r.dist)) L.push([TT`Distância aproximada`,TT`${adrT(r.dist)} milhas`]);
+  L.push([TT`Linha de largada`,adrT(r.largada)||TT`a da instrução 10.2`],[TT`Linha de chegada`,adrT(r.chegada)||TT`a da instrução 11.1`],[TT`Tempo limite`,idrLimTxt(r)]);
+  adrLinhas(r.notas).forEach((t,i)=>L.push([i?'':TT`Notas`,t+'.'])); return L; }
 const idrAnexoTit=o=>o.x?o.tit:o.tit+(o.r.data?' · '+irDM(o.r.data):'');
 const idrMau=v=>!adrT(v);
 function idrFalta(d){ const f=[['nome','nome da prova'],['local','local'],['dia1','data de início'],['clube','clube organizador'],['quadro','quadro de avisos'],['vhf','canal VHF'],['altAntes','antecedência das alterações'],['altProg','prazo das alterações ao programa'],['nRegatas','número de regatas'],['ultimaHora','hora limite do último dia'],['linhaLargada','linha de largada'],['linhaChegada','linha de chegada'],['barcos','barcos oficiais'],['contactos','contactos']].filter(([k])=>idrMau(d[k])).map(x=>x[1]);
@@ -5424,12 +5532,13 @@ function idrAvisos(d){ const w=[], n=parseInt(d.nRegatas,10), f=d.dia2||d.dia1;
   (d.regatas||[]).forEach((r,i)=>{ if(r.data&&d.dia1&&(r.data<d.dia1||r.data>f)) w.push(`O dia do Anexo ${i+1} está fora das datas da prova.`);
     const p=(d.programa||[]).filter(x=>x.data===r.data&&/advert/i.test(x.oque||'')&&x.hora); if(r.hora&&p.length&&!p.some(x=>x.hora<=r.hora)) w.push(`O Anexo ${i+1} tem o sinal de advertência às ${adrHora(r.hora)}, antes do que está no programa desse dia (${adrHora(p[0].hora)}).`); });
   return w; }
+const idrCab=b=>({n:'cab',tit:TT`Cabeçalho`,bl:[{t:'p',text:`${adrB(b.nome)}, ${adrFim(b.local)}, ${adrDatas(b.dia1,b.dia2)}.${adrFim(b.rankings)?TT` Prova pontuável para: ${adrFim(b.rankings)}.`:''}`}]});
 /* Diferenças entre o que está em vigor e o que se vai publicar */
 function idrMud(a,b){ const J=JSON.stringify, mapa=d=>{ const M=new Map(); idrSecoes(d).forEach(s=>{ let n=''; s.blocos.forEach(x=>{ const m=x.t==='p'&&/^(\d+\.\d+) /.exec(x.text); if(m) n=m[1]; else if(!n) n=s.num; if(!M.has(n)) M.set(n,{s,bl:[]}); M.get(n).bl.push(x); }); }); return M; };
   const A=mapa(a), B=mapa(b), inst=[]; B.forEach((v,n)=>{ if(!A.has(n)||J(A.get(n).bl)!==J(v.bl)) inst.push({n,tit:v.s.num+'. '+v.s.tit,bl:v.bl}); }); A.forEach((v,n)=>{ if(!B.has(n)) inst.push({n,tit:v.s.num+'. '+v.s.tit,fora:true}); });
   const oN=n=>{ const p=n.split('.'); return +p[0]*100+(+p[1]||0); }; inst.sort((x,y)=>oN(x.n)-oN(y.n));
   const X=idrAnexos(a), Y=idrAnexos(b), anx=Y.filter((o,i)=>!X[i]||J([X[i].tit,X[i].r||X[i].x])!==J([o.tit,o.r||o.x])), foraA=X.slice(Y.length).map(o=>o.n);
-  if((a.nome||'')!==(b.nome||'')||(a.local||'')!==(b.local||'')||a.dia1!==b.dia1||a.dia2!==b.dia2||(a.rankings||'')!==(b.rankings||'')) inst.unshift({n:'cab',tit:'Cabeçalho',bl:[{t:'p',text:`${adrB(b.nome)}, ${adrFim(b.local)}, ${adrDatas(b.dia1,b.dia2)}.${adrFim(b.rankings)?` Prova pontuável para: ${adrFim(b.rankings)}.`:''}`}]});
+  if((a.nome||'')!==(b.nome||'')||(a.local||'')!==(b.local||'')||a.dia1!==b.dia1||a.dia2!==b.dia2||(a.rankings||'')!==(b.rankings||'')) inst.unshift(idrCab(b));
   return {inst,anx,foraA,ha:inst.length+anx.length+foraA.length>0}; }
 function idrMudTxt(m){ const e=L=>L.join(', ').replace(/, ([^,]*)$/,' e $1'), n=m.inst.filter(x=>x.n!=='cab').map(x=>x.n), x=m.anx.map(o=>o.n), p=[];
   if(m.inst.some(i=>i.n==='cab')) p.push('o cabeçalho'); if(n.length) p.push((n.length>1?'as instruções ':'a instrução ')+e(n)); if(x.length) p.push((x.length>1?'os Anexos ':'o Anexo ')+e(x)); if(m.foraA.length) p.push('retira '+(m.foraA.length>1?'os Anexos ':'o Anexo ')+e(m.foraA)); return p.length?'Altera '+p.join('; ')+'.':''; }
@@ -5443,8 +5552,9 @@ async function idrLer(st){
     if(!r.ok) E.err=r.code==='denied'?'Sem permissão para esta prova, ou a sessão expirou.':'Não foi possível ler ('+r.code+').';
     else if(r.adr===undefined) E.err='O servidor ainda não tem o editor das Instruções de Regata dos cruzeiros (falta implementar a versão nova no Apps Script).';
     else { E.rec=r.ir||null; E.adr=r.adr; E.base=''; const def=idrDefeito(st,r.adr);
-      if(r.ir) E.dados=Object.assign(def,irCopia(r.ir.dados));
-      else { const da=r.base?r.base.dados:r.clube&&r.clube.dados; if(da) IDR_DO_CLUBE.forEach(k=>{ if(da[k]!=null&&da[k]!=='') def[k]=irCopia(da[k]); });
+      const junta=t=>LGS.forEach(l=>{ if((t||{})[l]) def.trad[l]=Object.assign(def.trad[l]||{},irCopia(t[l])); }); /* as traduções já feitas no Anúncio e nas IR do clube servem outra vez */
+      if(r.ir){ junta(r.ir.dados.trad); const tr=def.trad; E.dados=Object.assign(def,irCopia(r.ir.dados),{trad:tr}); }
+      else { if(r.clube) junta(r.clube.dados.trad); if(r.base) junta(r.base.dados.trad); const da=r.base?r.base.dados:r.clube&&r.clube.dados; if(da) IDR_DO_CLUBE.forEach(k=>{ if(da[k]!=null&&da[k]!=='') def[k]=irCopia(da[k]); });
         /* edição anterior da mesma prova: os percursos e os anexos também, sem as datas e as horas */
         if(r.base){ E.base=r.base.epoca; const v=irCopia(r.base.dados); if((v.regatas||[]).length) def.regatas=v.regatas.map((x,i)=>Object.assign(idrRegVazia(i+1),x,{data:(def.regatas[i]||{}).data||'',hora:(def.regatas[i]||{}).hora||'',limData:''})); def.anexos=v.anexos||[]; }
         E.dados=def; }
@@ -5473,15 +5583,16 @@ async function idrGravar(st,silencio){
 async function idrPublicar(st){
   const E=idrEstado(st.id), falta=idrFalta(E.dados), pub=E.rec&&E.rec.pub;
   if(falta.length){ V.msg=['err','Falta preencher: '+falta.join('; ')+'.']; render(); return; }
-  if(pub&&!idrMud(pub.dados,E.dados).ha){ V.msg=['err','Não há alterações em relação às Instruções de Regata em vigor.']; render(); return; }
+  if(pub&&!idrMud(pub.dados,E.dados).ha){ if(lgOn(E.dados).length&&!await lgPronto('idr',st)) return; if(lgPend('idr',st)){ lgSo('idr',st); return; } V.msg=['err','Não há alterações em relação às Instruções de Regata em vigor.']; render(); return; }
+  if(!await lgPronto('idr',st)) return;
   const w=idrAvisos(E.dados), ja=!pub&&docsEtapa(st).some(x=>x.type==='Instruções de Regata');
-  askConfirm((w.length?'ATENÇÃO: '+w.join(' ')+'\n\n':'')+(pub?`Publicar o Aditamento n.º ${irProxAdit(st)} às Instruções de Regata de ${st.name}?`:`Publicar as Instruções de Regata de ${st.name}?`)+' Fica logo público nos documentos e no quadro de avisos.'+(ja?' Substitui o PDF das Instruções de Regata que já está publicado.':''),async()=>{
+  askConfirm((w.length?'ATENÇÃO: '+w.join(' ')+'\n\n':'')+(pub?`Publicar o Aditamento n.º ${irProxAdit(st)} às Instruções de Regata de ${st.name}?`:`Publicar as Instruções de Regata de ${st.name}?`)+` Fica logo público nos documentos e no quadro de avisos${lgOn(E.dados).length?', em português'+(lgOn(E.dados).length>1?', inglês e espanhol':' e em '+lgLista(lgOn(E.dados))):''}.`+(ja?' Substitui o PDF das Instruções de Regata que já está publicado.':''),async()=>{
     if((E.dirty||!E.rec)&&!await idrGravar(st,true)) return;
     if(E.dirty){ V.msg=['err','Houve alterações enquanto gravava. Confira e publique outra vez.']; render(); return; }
     V.msg=['warn','A criar o PDF…']; E.busy='pdf'; render();
     try{ await recarregarEstado(); const p=E.rec.pub, n=p?irProxAdit(st):0, m=p?idrMud(p.dados,E.rec.dados):null, bytes=await idrPdf(st,E.rec.dados,{adit:n,mud:m}); E.busy='';
       const r=await idrPedir(st,'irPublicar',[E.rec.ver,u8b64(bytes),n,m?idrMudTxt(m):''],p?`Publicado: Aditamento n.º ${n}, nos documentos e no quadro de avisos.`:'Instruções de Regata publicadas nos documentos e no quadro de avisos.');
-      if(r.ok){ await recarregarEstado(); render(); }
+      if(r.ok){ await recarregarEstado(); render(); await lgDepois('idr',st,n?{n,mud:m}:null); }
     }catch(e){ E.busy=''; V.msg=['err','Não foi possível criar o PDF: '+String(e&&e.message||e)]; render(); } });
 }
 async function idrPrever(st){
@@ -5495,33 +5606,35 @@ async function idrPrever(st){
 
 /* ---- PDF: aspeto igual ao do Anúncio de Regata ---- */
 async function idrPdf(st,d0,op){
-  const d=JSON.parse(JSON.stringify(d0).replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/′/g,"'").replace(/″/g,"''").replace(/→/g,'–').replace(/−/g,'-')), E=idrEstado(st.id), jsPDF=await pdfLib(), doc=new jsPDF({unit:'mm',format:'a4'}), M=op.mud, A=idrAnexos(d), usa=M?A.filter(o=>M.anx.some(x=>x.n===o.n)):A;
+  const d=JSON.parse(JSON.stringify(d0).replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/′/g,"'").replace(/″/g,"''").replace(/→/g,'–').replace(/−/g,'-')), E=idrEstado(st.id), jsPDF=await pdfLib(), doc=new jsPDF({unit:'mm',format:'a4'}), M=op.mud, A=lgCom(op.lang||'pt',()=>idrAnexos(d)), usa=M?A.filter(o=>M.anx.some(x=>x.n===o.n)):A;
   await idrImgs(st,{regatas:usa.map(o=>o.r||o.x)});
   const [logo,arvs]=await Promise.all([irLogoPng(st.club&&Object.assign({},LOGO_BASE,S.logos||{})[st.club]),irLogoPng('https://campeonatoalgarve.github.io/velaligeira/logo-arvs.png')]);
   const PL=await patPdfLogos(st), rod=!!(PL.onde&&PL.onde.ir&&PL.logos.length), lim=rod?258:275, ctx={y:20, cabe(h){ if(this.y+h>lim){ doc.addPage(); this.y=20; } }};
+  DL=op.lang||'pt'; try{
   const poe=(l,cx,cy,maxW,maxH)=>{ if(!l) return; const k=Math.min(maxW/l.w,maxH/l.h), w=l.w*k, h=l.h*k; doc.addImage(l.url,'PNG',cx-w/2,cy-h/2,w,h); };
   doc.setTextColor(0); poe(arvs,32,28,40,24); poe(logo,178,28,28,28);
   ctx.y=24; irPara(doc,ctx,`**${adrFim(d.nome)||st.name}**`,52,106,15,true); ctx.y+=1; irPara(doc,ctx,`${adrFim(d.local)} · ${adrDatas(d.dia1,d.dia2)}`,52,106,10,true); ctx.y=Math.max(ctx.y+4,46);
-  irCaixa(doc,ctx,M?['AVISO AOS CONCORRENTES N.º '+op.adit,'ADITAMENTO ÀS INSTRUÇÕES DE REGATA']:['INSTRUÇÕES DE REGATA'],13);
+  irCaixa(doc,ctx,M?[TT`AVISO AOS CONCORRENTES N.º ${op.adit}`,TT`ADITAMENTO ÀS INSTRUÇÕES DE REGATA`]:[TT`INSTRUÇÕES DE REGATA`],13); if(op.lang){ irPara(doc,ctx,TT`Tradução do texto português. Em caso de conflito, prevalece a versão portuguesa.`,15,180,8.5,true); ctx.y+=3; }
+  if(!M&&(op.inclui||[]).length){ irPara(doc,ctx,op.inclui.length>1?TT`Este texto já inclui os Aditamentos n.º ${op.inclui.join(', ')}.`:TT`Este texto já inclui o Aditamento n.º ${op.inclui[0]}.`,15,180,10,true); ctx.y+=3; }
   const bloco=(b,num)=>{ if(b.t==='p'){ irPara(doc,ctx,b.text,20,175,10); ctx.y+=1.6; } else if(b.t==='li') b.items.forEach(it=>{ ctx.cabe(5); doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text('•',24,ctx.y); irPara(doc,ctx,it,29,166,10); ctx.y+=1; }); else irTabela(doc,ctx,b,20,175); };
   /* o título não fica sozinho no fundo da página, nem a frase de uma tabela sem a tabela */
   const poeB=L=>L.forEach((b,i)=>{ if(L[i+1]&&L[i+1].t==='tab') ctx.cabe(Math.min(60,14+7*(L[i+1].rows.length+1))); bloco(b); });
-  if(M){ irPara(doc,ctx,'As Instruções de Regata são alteradas como se segue. O texto de cada instrução substitui o anterior.',15,180,10); ctx.y+=3; let cap='';
-    M.inst.forEach(x=>{ ctx.cabe(18); if(x.tit!==cap){ cap=x.tit; ctx.y+=1.5; irPara(doc,ctx,`**${x.tit}**`,15,180,10.5); ctx.y+=1.2; } if(x.fora){ irPara(doc,ctx,`${x.n} – eliminada.`,20,175,10); ctx.y+=1.6; } else poeB(x.bl); });
-    if(M.anx.length||M.foraA.length){ ctx.cabe(18); ctx.y+=1.5; irPara(doc,ctx,'**Anexos**',15,180,10.5); ctx.y+=1.2; M.anx.forEach(o=>{ irPara(doc,ctx,`O Anexo ${o.n} (${o.tit}) é o que segue neste documento.`,20,175,10); ctx.y+=1.6; }); M.foraA.forEach(n=>{ irPara(doc,ctx,`O Anexo ${n} é eliminado.`,20,175,10); ctx.y+=1.6; }); } }
-  else { if(adrFim(d.rankings)){ irPara(doc,ctx,`Prova pontuável para: **${adrFim(d.rankings)}**.`,15,180,10,true); ctx.y+=3; }
-    irPara(doc,ctx,'[DP]: a penalização por infringir essa regra pode ser inferior à desclassificação, a critério da Comissão de Protestos. [NP]: a infração a essa regra não é fundamento para protesto por um barco.',15,180,8.5); ctx.y+=3;
+  if(M){ irPara(doc,ctx,TT`As Instruções de Regata são alteradas como se segue. O texto de cada instrução substitui o anterior.`,15,180,10); ctx.y+=3; let cap='';
+    M.inst.forEach(x=>{ ctx.cabe(18); if(x.tit!==cap){ cap=x.tit; ctx.y+=1.5; irPara(doc,ctx,`**${x.tit}**`,15,180,10.5); ctx.y+=1.2; } if(x.fora){ irPara(doc,ctx,TT`${x.n} – eliminada.`,20,175,10); ctx.y+=1.6; } else poeB(x.bl); });
+    if(M.anx.length||M.foraA.length){ ctx.cabe(18); ctx.y+=1.5; irPara(doc,ctx,TT`**Anexos**`,15,180,10.5); ctx.y+=1.2; M.anx.forEach(o=>{ irPara(doc,ctx,TT`O Anexo ${o.n} (${o.tit}) é o que segue neste documento.`,20,175,10); ctx.y+=1.6; }); M.foraA.forEach(n=>{ irPara(doc,ctx,TT`O Anexo ${n} é eliminado.`,20,175,10); ctx.y+=1.6; }); } }
+  else { if(adrFim(d.rankings)){ irPara(doc,ctx,TT`Prova pontuável para: **${adrFim(d.rankings)}**.`,15,180,10,true); ctx.y+=3; }
+    irPara(doc,ctx,TT`[DP]: a penalização por infringir essa regra pode ser inferior à desclassificação, a critério da Comissão de Protestos. [NP]: a infração a essa regra não é fundamento para protesto por um barco.`,15,180,8.5); ctx.y+=3;
     idrSecoes(d).forEach(s=>{ const ta=s.blocos.findIndex(b=>b.t==='tab'); ctx.y+=1.5; ctx.cabe(ta===1?Math.min(70,22+7*(s.blocos[1].rows.length+1)):18); irPara(doc,ctx,`**${s.num}. ${s.tit}**`,15,180,10.5); ctx.y+=1.2; poeB(s.blocos); }); }
-  ctx.y+=8; ctx.cabe(14); const ag=new Date(), pp=M?irPapel(st):'AO'; irPara(doc,ctx,`**${pp==='CR'?'A Comissão de Regatas':pp==='CP'?'A Comissão de Protestos':'A Autoridade Organizadora'}**${pp==='AO'?' – '+adrFim(d.clube):''}`,15,180,10);
-  irPara(doc,ctx,ag.toLocaleDateString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric'})+(M?' às '+ag.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}):''),15,180,10);
-  usa.forEach(o=>{ doc.addPage(); ctx.y=20; irCaixa(doc,ctx,['ANEXO '+o.n,idrAnexoTit(o).toUpperCase()].concat([]),12);
+  ctx.y+=8; ctx.cabe(14); const ag=new Date(), pp=M?irPapel(st):'AO'; irPara(doc,ctx,`**${pp==='CR'?TT`A Comissão de Regatas`:pp==='CP'?TT`A Comissão de Protestos`:TT`A Autoridade Organizadora`}**${pp==='AO'?' – '+adrFim(d.clube):''}`,15,180,10);
+  irPara(doc,ctx,M?TT`${dlHoje(ag)} às ${ag.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})}`:dlHoje(ag),15,180,10);
+  usa.forEach(o=>{ doc.addPage(); ctx.y=20; irCaixa(doc,ctx,[TT`ANEXO ${o.n}`,idrAnexoTit(o).toUpperCase()].concat([]),12);
     idrAnexoLin(o).forEach(([r,t])=>{ ctx.cabe(6); if(r){ doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text(irWin(r),15,ctx.y); } irPara(doc,ctx,t,o.x?15:58,o.x?180:137,10); ctx.y+=o.x?2.2:1.8; });
     const img=E.imgs[(o.r||o.x).mapa]; if(img){ const ip=doc.getImageProperties(img), alt=lim-3; ctx.y+=2; if(alt-ctx.y<Math.min(95,180*ip.height/ip.width)){ doc.addPage(); ctx.y=16; } let w=180, h=w*ip.height/ip.width; if(h>alt-ctx.y){ h=alt-ctx.y; w=h*ip.width/ip.height; } doc.addImage(img,'JPEG',105-w/2,ctx.y,w,h); ctx.y+=h; } });
-  const n=doc.internal.getNumberOfPages(), pe=`${adrFim(d.nome)||st.name} · ${M?'Aditamento n.º '+op.adit+' às Instruções de Regata':'Instruções de Regata'}`;
+  const n=doc.internal.getNumberOfPages(), pe=`${adrFim(d.nome)||st.name} · ${M?TT`Aditamento n.º ${op.adit} às Instruções de Regata`:TT`Instruções de Regata`}`;
   for(let i=1;i<=n;i++){ doc.setPage(i); doc.setTextColor(90); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); if(rod){ doc.setDrawColor(200); doc.setLineWidth(.2); doc.line(15,269,195,269); patFaixa(doc,PL.logos,271,12); }
-    doc.text(irWin(pe),15,289); doc.text(`Página ${i} de ${n}`,195,289,{align:'right'}); doc.setTextColor(0);
-    if(op.previa){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:.22})); doc.setTextColor(204,26,26); doc.setFont('helvetica','bold'); doc.setFontSize(28); doc.text('PRÉ-VISUALIZAÇÃO – NÃO PUBLICADO',38,222,{angle:45}); doc.restoreGraphicsState(); } }
-  return new Uint8Array(doc.output('arraybuffer'));
+    doc.text(irWin(pe),15,289); doc.text(TT`Página ${i} de ${n}`,195,289,{align:'right'}); doc.setTextColor(0);
+    if(op.previa){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:.22})); doc.setTextColor(204,26,26); doc.setFont('helvetica','bold'); doc.setFontSize(28); doc.text(TT`PRÉ-VISUALIZAÇÃO – NÃO PUBLICADO`,38,222,{angle:45}); doc.restoreGraphicsState(); } }
+  return new Uint8Array(doc.output('arraybuffer')); } finally{ DL='pt'; }
 }
 
 /* ---- formulário ---- */
@@ -5576,7 +5689,7 @@ function secIdR(filt){
   const ver=`<details class="card" style="margin-bottom:14px"><summary><b>Ver o texto completo</b></summary>${idrSecoes(d).map(s=>`<p style="margin:8px 0 2px"><b>${s.num}. ${esc(s.tit)}</b></p>${s.blocos.map(adrBlocoHtml).join('')}`).join('')}</details>`;
   const acoes=`<div class="card"><div class="row"><button data-act="idrprever" ${dis}>Pré-visualizar PDF</button><button data-act="idrgravar" ${dis}>Guardar rascunho</button><button class="pri" data-act="idrpublicar" ${dis}>${pub?'Publicar Aditamento n.º '+nAd:'Publicar'}</button>
     ${pub&&m.ha&&gere?`<button class="ghost" data-act="idrdescartar" ${dis}>Descartar alterações</button>`:''}<button class="ghost" data-act="idrrecarregar" ${dis}>Repor a versão gravada</button></div></div>`;
-  return tabs+cab+form+ver+(gere?patCartao(st):'')+acoes;
+  return tabs+cab+form+ver+(gere?patCartao(st):'')+lgCartao('idr',st,dis)+acoes;
 }
 function idrClick(a,t){
   const st=stage(V.stage); if(!st) return; const E=idrEstado(st.id);
