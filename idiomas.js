@@ -217,13 +217,64 @@ function percurso(t,l){ const m=/^((?:ORC(?: Open)?|Sportboat|Todos)(?: e ORC Op
   return ok&&tem?(m[1]||'').replace(/ e /,l==='en'?' and ':' y ').replace(/^Todos/i,l==='en'?'All':'Todos')+s:null; }
 /* Sem palavras para traduzir: números, valores, moradas de internet e de e-mail */
 const igual=t=>!/[A-Za-zÀ-ÿ]{2}/.test(t.replace(/https?:\S+|www\.\S+|\S+@\S+/g,''));
-/* Correções aos enganos mais comuns do tradutor automático em termos de regata */
-const AR={en:[[/\b(departure|departing|start(?!ing)) line/gi,'starting line'],[/\b(arrival|finish|goal) line/gi,'finishing line'],[/\bwarning sign\b/gi,'warning signal'],[/\bon(?: the)? port side\b/gi,'to port'],[/\bon(?: the)? starboard side\b/gi,'to starboard'],[/\bbeacon/g,'mark'],[/\bBeacon/g,'Mark'],[/\bSC boat/g,'RC vessel']],
-  es:[[/línea de (?:partida|largada)/gi,'línea de salida'],[/línea de meta/gi,'línea de llegada'],[/señal de advertencia/gi,'señal de atención'],[/\ba babor\b/g,'por babor'],[/\ba estribor\b/g,'por estribor']]};
-return {
+/* ---- Tradutor automático: o que lhe damos, o que lhe corrigimos e o que recusamos ----
+   Ensaiado com o tradutor verdadeiro a 30 dez. 2026: as frases comuns saem bem, os termos de regata não («deixada por estibordo» deu «a estribor a la izquierda»).
+   1) A frase que diz por que bordo se deixa uma baliza é montada aqui; ao tradutor só vai o resto. 2) Alguns termos vão já traduzidos. 3) Corrigem-se enganos
+   conhecidos, só se o português tiver o termo. 4) Se a tradução perder um termo de regata ou um número, é recusada e o clube escreve à mão. */
+const BD={bombordo:['port','babor'],estibordo:['starboard','estribor']};
+const ANTES=[ /* [português, inglês, espanhol] */
+  [/linhas? de largada/gi,'starting line','línea de salida'],[/linhas? de chegada/gi,'finishing line','línea de llegada'],[/sinal de advertência/gi,'warning signal','señal de atención'],[/sinal de largada/gi,'starting signal','señal de salida'],
+  [/baliza de desmarque/gi,'offset mark','baliza de desmarque'],[/baliza de largada/gi,'starting mark','baliza de salida'],[/baliza de chegada/gi,'finishing mark','baliza de llegada'],
+  [/\bbal(?:ão|ões)(?![a-zà-ÿ])/gi,'spinnaker','spinnaker'],[/desde a largada até à chegada/gi,'from the start to the finish','desde la salida hasta la llegada'],[/\blargadas?(?![a-zà-ÿ])/gi,'start','$&'],[/\bchegadas?(?![a-zà-ÿ])/gi,'finish','$&'],[/\bbalizas(?![a-zà-ÿ])/gi,'marks','$&'],[/\bbaliza(?![a-zà-ÿ])/gi,'mark','$&'],[/\bpatrão(?![a-zà-ÿ])/gi,'skipper','$&'],[/\bpatrões(?![a-zà-ÿ])/gi,'skippers','$&'],[/\bque (?:desista|se retire|abandone)\b/gi,'that retires','que se retire'],[/\bCR\b/g,'RC','CR'],[/\bCP\b/g,'PC','CP'],[/\bAO\b/g,'OA','AO'],[/\btempo real\b/gi,'elapsed time','tiempo real'],[/boia cardeal norte/gi,'north cardinal buoy','boya cardinal norte'],[/boia cardeal sul/gi,'south cardinal buoy','boya cardinal sur'],[/boia cardeal (?:este|leste)/gi,'east cardinal buoy','boya cardinal este'],[/boia cardeal oeste/gi,'west cardinal buoy','boya cardinal oeste'],
+  [/reunião de (?:timoneiros|patrões)/gi,'skippers\' briefing','reunión de patrones'],[/\bpedidos? de reparação/gi,'request for redress','solicitud de reparación'],[/Comissão de Regatas/g,'Race Committee','Comité de Regatas'],[/Comissão de Protestos/g,'Protest Committee','Comité de Protestas'],
+  [/Instruções de Regata/g,'Sailing Instructions','Instrucciones de Regata'],[/Anúncio de Regata/g,'Notice of Race','Anuncio de Regata'],[/(\d{1,2})h(\d{2})/g,'$1:$2','$1:$2']];
+/* [se o português tiver, inglês: [errado, certo]..., espanhol: [errado, certo]..., tem de aparecer em inglês, em espanhol] */
+const TERMO=[
+  [/bombordo/i,[[/\b(?:on|to|at) the port side\b|\bportside\b/gi,'to port']],[[/\b(?:hacia|a|en|junto a|del lado de|al lado de) babor\b/gi,'por babor']],/\bport\b/i,/\bbabor\b/i],
+  [/estibordo/i,[[/\b(?:on|to|at) the starboard side\b/gi,'to starboard']],[[/\b(?:hacia|a|en|junto a|del lado de|al lado de) estribor\b/gi,'por estribor']],/\bstarboard\b/i,/\bestribor\b/i],
+  [/desmarque/i,[],[],/\boffset\b/i,/\bdesmarque\b/i],
+  [/baliza/i,[[/\b(?:beacon|goalpost|marker buoy|marker)(s?)\b/g,'mark$1'],[/\b(?:Beacon|Goalpost|Marker buoy|Marker)(s?)\b/g,'Mark$1']],[[/\b(?:boya|marca|señal)(s?) (?=\d)/g,'baliza$1 '],[/\b(?:Boya|Marca|Señal)(s?) (?=\d)/g,'Baliza$1 ']],/\bmarks?\b/i,/\bbalizas?\b/i],
+  [/\bboias?\b/i,[],[],/\b(?:buoy|mark)s?\b/i,/\bboyas?\b/i],
+  [/largada/i,[[/\b(?:start|starter|departure|departing) line/gi,'starting line'],[/\bdeparture\b/gi,'start']],[[/línea de (?:partida|largada|inicio)/gi,'línea de salida'],[/\bpartida\b/gi,'salida']],/\bstart/i,/\bsalidas?\b/i],
+  [/chegada/i,[[/\b(?:finish|arrival|goal) line/gi,'finishing line'],[/\barrival\b/gi,'finish']],[[/línea de meta/gi,'línea de llegada'],[/\bla meta\b/gi,'la llegada']],/\bfinish/i,/\bllegadas?\b/i],
+  [/patr(?:ão|ões)(?![a-zà-ÿ])|timoneiro/i,[[/\b(?:boss|employer|pattern|master|helmsman|coxswain)\b/gi,'skipper'],[/\b(?:bosses|employers|patterns|masters|helmsmen|coxswains)\b/gi,'skippers']],[[/\b(?:jefe|timonel|capitán|empleador)\b/gi,'patrón'],[/\b(?:jefes|timoneles|capitanes|empleadores)\b/gi,'patrones']],/\bskippers?\b/i,/\bpatr(?:ón|ones)\b/i],
+  [/bal(?:ão|ões)(?![a-zà-ÿ])/i,[],[],/\bspinnakers?\b/i,/\bspinnakers?\b|\bspi\b/i],[/barlavento/i,[[/\bupwind\b/gi,'to windward']],[],/\bwindward\b/i,/\bbarlovento\b/i],[/sotavento/i,[],[],/\bleeward\b/i,/\bsotavento\b/i],
+  [/\bregatas?\b/i,[[/\bregatta(s?)\b/g,'race$1'],[/\bRegatta(s?)\b/g,'Race$1']],[[/\bcarrera(s?)\b/g,'regata$1'],[/\bCarrera(s?)\b/g,'Regata$1']],/\brac(?:e|es|ing)\b/i,/\bregatas?\b/i],
+  [/\brating\b/i,[],[[/\bla (?:tarifa|calificación|clasificación)\b/gi,'el rating']],/\brating/i,/\brating/i],[/\bvelejador/i,[],[[/\bmarinero(s?)\b/gi,'regatista$1'],[/\bnavegante(s?)\b/gi,'regatista$1']],null,null],
+  [/\bselo\b|\bselad|\bselage/i,[],[[/\bsello\b/gi,'precinto'],[/\bsellad([oa]s?)\b/gi,'precintad$1']],/\bseal/i,/\bprecint/i],[/\bpercurso/i,[[/\b(?:route|path|track)(s?)\b/gi,'course$1']],[[/\bla ruta\b/gi,'el recorrido'],[/\bel (?:trayecto|curso)\b/gi,'el recorrido']],/\bcourses?\b/i,/\brecorridos?\b/i],
+  [/cardeal norte/i,[],[],/north cardinal/i,/cardinal norte/i],[/cardeal sul/i,[],[],/south cardinal/i,/cardinal sur/i],[/cardeal l?este/i,[],[],/east cardinal/i,/cardinal este/i],[/cardeal oeste/i,[],[],/west cardinal/i,/cardinal oeste/i],[/portante/i,[],[],/downwind/i,/\bportantes\b/i],[/\bCR\b/,[],[],/\bRC\b/,/\bCR\b/],[/\bCP\b/,[],[],/\bPC\b/,/\bCP\b/],[/\bAO\b/,[],[],/\bOA\b/,/\bAO\b/],[/\b(?:desist|se retir)/i,[],[],/\bretir/i,/\bretir/i],[/\bsala\b/i,[],[[/\b[Hh]abitación\b/g,'sala']],null,null],
+  [/\bmilhas?\b/i,[[/(?<!nautical )\bmile(s?)\b/gi,'nautical mile$1']],[],/\bmiles?\b/i,/\bmillas?\b/i],[/\bprotest/i,[],[],/\bprotest/i,/\bprotest/i],[/penaliza/i,[],[],/\bpenal/i,/\bpenali/i],[/\b(?:não|nem)(?![a-zà-ÿ])/i,[],[],/\b(?:not?|nor|never|without|cannot|none)\b|n't\b|prohibit|forbid/i,/\b(?:no|ni|nunca|ningun[oa]?|ningún|sin)\b|prohib/i],[/proibid/i,[],[],/prohibit|forbid|not (?:allowed|permitted)/i,/prohib|no (?:está|se) permit/i]];
+const minus=(o,s)=>{ s=String(s||'').trim(); if(!/[.;:!?]$/.test(o)) s=s.replace(/[.]$/,''); if(/^[a-zà-ÿ]/.test(o)&&/^[A-ZÀ-ÝÁÉÍÓÚÑ][a-zà-ÿ ]/.test(s)&&!/^(?:Praia|Playa|Marina|Port|Cabo|Ponta)\b/.test(s)) s=s[0].toLowerCase()+s.slice(1); return s; };
+/* Uma frase: { envia: textos para o tradutor, monta: juntar as respostas } */
+function frase1(f,l){ const k=l==='en'?0:1, p=/[.;]$/.exec(f)?f.slice(-1):'', s=p?f.slice(0,-1):f; let m;
+  const um=(x,junta)=>{ const y=frase1(x,l); return {envia:y.envia,monta:r=>{ const z=y.monta(r); return z&&junta(z)+p; }}; };
+  const pronto=IDI.frase(l,s); if(pronto!=null) return {envia:[],monta:()=>pronto+p};
+  if((m=/^((?:\d{1,2}\/\d{1,2}(?:\/\d{4})?)?(?:,? ?(?:às )?\d{1,2}[h:]\d{2})?) ?([–:-]) ?(.+)$/.exec(s))&&m[1]) return um(m[3],z=>m[1].replace(/ às /,' ').replace(/(\d)h(\d)/,'$1:$2')+(m[2]===':'?': ':' '+m[2]+' ')+z);
+  if((m=/^(.+?),? deixad([ao]s?) (?:por|a) (bombordo|estibordo)$/i.exec(s))) return um(m[1],z=>z+(k?', dejad'+m[2]+' por ':', left to ')+BD[m[3].toLowerCase()][k]);
+  if((m=/^(.+?) deixa(m?)-se (?:por|a) (bombordo|estibordo)$/i.exec(s))) return um(m[1],z=>z+(k?' se deja'+(m[2]?'n':'')+' por ':(m[2]?' are':' is')+' left to ')+BD[m[3].toLowerCase()][k]);
+  if((m=/^(Todos os barcos|Os barcos|Cada barco|Um barco|O barco)? ?(deixam|deixa|deixarão|deixará|devem deixar|deve deixar|têm de deixar|tem de deixar|deixar|rondam|ronda|devem rondar|deve rondar|rondar|contornam|contorna|devem contornar|deve contornar|contornar) ((?:(?!,| e (?:seguem|depois|a seguir|segue)| por | a (?:bom|esti)bordo).)+) (?:por|a) (bombordo|estibordo)$/i.exec(s))){
+    const S={'todos os barcos':['All boats','Todos los barcos'],'os barcos':['Boats','Los barcos'],'cada barco':['Each boat','Cada barco'],'um barco':['A boat','Un barco'],'o barco':['The boat','El barco']}[(m[1]||'').toLowerCase()], v=m[2].toLowerCase(), ron=/rond|contorn/.test(v), pl=/m$|m /.test(v)&&!/^tem /.test(v)||/ão$/.test(v), dev=/^(?:dev|t[eê]m)/.test(v)||/r(?:ão|á)$/.test(v);
+    if(!!S===!/^(?:deixar|rondar|contornar)$/.test(v)) { const inf=!S, V=k?(inf?(ron?'rodear':'dejar'):dev?(pl?'deberán ':'deberá ')+(ron?'rodear':'dejar'):ron?(pl?'rodean':'rodea'):(pl?'dejan':'deja')):(inf?'':'shall ')+(ron?'round':'leave');
+      return um(m[3],z=>{ const x=(S?S[k]+' ':'')+V+' '+z+(k?' por ':' to ')+BD[m[4].toLowerCase()][k]; return /^[a-zà-ÿ]/.test(s)?x[0].toLowerCase()+x.slice(1):x[0].toUpperCase()+x.slice(1); }); } }
+  if((m=/^([oa]s?) ((?:baliza|boia)s?) ([\dA-Z]{1,2}(?:(?:, | e )[\dA-Z]{1,2})*)$/i.exec(s))){ const pl=/s$/.test(m[2]), b=/^bo/i.test(m[2]); return {envia:[],monta:()=>(k?(pl?'las ':'la ')+(b?'boya':'baliza'):(b?'buoy':'mark'))+(pl?'s':'')+' '+m[3].replace(/ e /g,k?' y ':' and ')+p}; }
+  if((m=/^((?:[oa] )?)(baliza de desmarque|baliza de largada|baliza de chegada)$/i.exec(s))){ const x={'baliza de desmarque':['offset mark','baliza de desmarque'],'baliza de largada':['starting mark','baliza de salida'],'baliza de chegada':['finishing mark','baliza de llegada']}[m[2].toLowerCase()][k]; return {envia:[],monta:()=>(m[1]?(k?'la ':'the '):'')+x+p}; }
+  /* nomes de clubes e associações não se traduzem: vão com um código e voltam */
+  const nomes=[], s1=s.replace(/\b(?:Ginásio Clube|Iate Clube|Clube|Grupo Naval|Associação|Federação)(?: (?:(?:d[aeo]s?|e) )?[A-ZÀ-Ý][\wÀ-ÿ]*)+/g,x=>'XQ'+nomes.push(x));
+  return {envia:[ANTES.reduce((a,x)=>a.replace(x[0],x[k+1]),s1)],monta:r=>{ let z=minus(s,r.shift()); if(!z) return ''; for(let i=nomes.length;i;i--){ if(!z.includes('XQ'+i)) return ''; z=z.replace('XQ'+i,()=>nomes[i-1]); }
+    if(/baliza/i.test(s)&&!/\bboias?\b/i.test(s)) z=k?z.replace(/\b(?:boya|faro)(s?)\b/g,'baliza$1').replace(/\b(?:Boya|Faro)(s?)\b(?! de )/g,'Baliza$1'):z.replace(/\bbuoy(s?)\b/g,'mark$1').replace(/\bBuoy(s?)\b/g,'Mark$1'); if(!k) z=z.replace(/\b(\d{1,2}):(\d{2}) ?([ap])\.?m\.?(?![a-z])/gi,(_,h,mi,x)=>String((+h%12)+(/p/i.test(x)?12:0)).padStart(2,'0')+':'+mi);
+    TERMO.forEach(x=>{ if(x[0].test(s)) x[k+1].forEach(([e,c])=>{ z=z.replace(e,c); }); }); return z+p; }}; }
+/* O que falta na tradução: '' se está bem */
+function duvida(l,o,z){ const k=l==='en'?0:1; if(!z) return 'sem tradução'; const t=TERMO.find(x=>x[0].test(o)&&x[k+3]&&!x[k+3].test(z)); if(t) return 'perdeu «'+t[0].exec(o)[0]+'»';
+  if(k&&/izquierda|derecha/i.test(z)&&!/esquerd|direit/i.test(o)) return 'lado trocado'; if(/bombordo|estibordo/i.test(o)){ const c=(s,a)=>(s.match(a)||[]).length; if(c(o,/bombordo/gi)!==c(z,k?/babor/gi:/\bport\b/gi)||c(o,/estibordo/gi)!==c(z,k?/estribor/gi:/starboard/gi)) return 'os bordos não batem certo';
+    if(/deix/i.test(o)&&!(k?/\bdej/i:/\bleav|\bleft\b/i).test(z)) return 'perdeu «deixar»'; }
+  const n=s=>(s.match(/\d+/g)||[]).map(Number).sort().join(); if(n(o)!==n(z)) return 'os números não batem certo'; return ''; }
+const IDI={
   texto:(l,k)=>TR[l].get(k),
   chaves:()=>T.map(x=>x[0]),
   frase:(l,t)=>{ if(igual(t)) return t; const f=FR[l].get(t.replace(/[.;]+$/,'').toLowerCase()); if(f!=null) return f; for(const [re,en,es] of RX) if(re.test(t)) return t.replace(re,l==='en'?en:es).trim(); return percurso(t,l); },
-  arranja:(l,t)=>AR[l].reduce((a,[re,s])=>a.replace(re,s),String(t||''))
+  /* Um texto do clube: frase a frase */
+  plano:(l,t)=>{ const F=String(t).split(/(?<=[.;]) +(?=[A-ZÀ-Ý])/).map(f=>frase1(f.trim(),l)); return {envia:F.flatMap(x=>x.envia),monta:r=>{ r=r.slice(); const z=F.map(x=>x.monta(r)); if(!z.every(Boolean)) return ''; const y=z.join(' ').replace(/\b(?:the )?Mark (\d)/g,(m,n,i)=>(i?'mark ':'Mark ')+n); return /^[A-ZÀ-Ý]/.test(t)?y[0].toUpperCase()+y.slice(1):y; }}; },
+  duvida
 };
+return IDI;
 })();

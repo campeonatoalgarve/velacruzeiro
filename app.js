@@ -5005,18 +5005,21 @@ function lgMudou(a,b){ const f=d=>{ const o={}; Object.keys(d||{}).filter(k=>!['
 function lgPend(k,st){ const E=lgE(k,st), p=E.rec&&E.rec.pub, doc=lgDoc(k,st); if(!p||!doc) return false; const tem=doc.trad||{};
   return LGS.some(l=>!!E.dados[l]!==!!tem[l]||(E.dados[l]&&window.IDIOMAS&&JSON.stringify(lgDados(k,Object.assign({},p.dados,{trad:E.dados.trad}),l))!==JSON.stringify(lgDados(k,p.dados,l)))); }
 /* Traduz o que falta. Devolve quantos textos traduziu; os que falharem ficam por preencher */
-async function lgTraduz(k,st){ const E=lgE(k,st), L=lgOn(E.dados); if(!L.length) return 0; await lgCarrega(); let n=0, erro='';
+async function lgTraduz(k,st){ const E=lgE(k,st), L=lgOn(E.dados); if(!L.length) return 0; await lgCarrega(); let n=0, duv=0, erro='';
   const T=lgTextos(k,E.dados,E.rec&&E.rec.pub&&E.rec.pub.dados).filter(x=>!x.nome).map(x=>x.t), falta=L.map(l=>[l,T.filter(t=>!lgDe(l,t,E.dados.trad))]).filter(x=>x[1].length); if(!falta.length) return 0;
   LG.busy=st.id; V.msg=['warn','A traduzir o que está escrito em português…']; render();
-  for(const [l,todos] of falta) for(let i=0;i<todos.length;i+=40){ const ts=todos.slice(i,i+40); let r; try{ r=JSON.parse(await gasCall('adrTraduzir',CAP.code||'',st.id,ts,l)); }catch(e){ r={ok:false,code:String(e&&e.message||e)}; }
-    if(!r.ok){ erro=r.code==='fn'?'o servidor ainda não tem o tradutor (falta implementar a versão nova no Apps Script)':r.code==='denied'?'a sessão expirou':r.code; continue; }
-    const m=E.dados.trad=E.dados.trad||{}, x=m[l]=m[l]||{}; ts.forEach((t,j)=>{ const y=window.IDIOMAS.arranja(l,r.t[j]).trim(); if(y){ x[t]=y; n++; } }); if(r.erro) erro=r.erro; }
-  LG.busy=''; if(n) E.dirty=true; V.msg=erro?['err','Nem tudo foi traduzido: '+erro+'. Pode escrever as traduções à mão.']:null; render(); return n; }
+  /* Cada texto é preparado em idiomas.js (termos de regata) e só entra se a tradução não perder nenhum termo nem número; senão fica por preencher, com a proposta à vista */
+  const I=window.IDIOMAS, D=LG.duv=LG.duv||{}; for(const [l,ts] of falta){ const P=ts.map(t=>I.plano(l,t)), pede=[...new Set(P.flatMap(x=>x.envia))], tem={}; let parou=false;
+    for(let i=0;i<pede.length&&!parou;i+=40){ const lote=pede.slice(i,i+40); let r; try{ r=JSON.parse(await gasCall('adrTraduzir',CAP.code||'',st.id,lote,l)); }catch(e){ r={ok:false,code:String(e&&e.message||e)}; }
+      if(!r.ok){ erro=r.code==='fn'?'o servidor ainda não tem o tradutor (falta implementar a versão nova no Apps Script)':r.code==='denied'?'a sessão expirou':r.code; parou=true; continue; }
+      lote.forEach((x,k)=>tem[x]=r.t[k]||''); if(r.erro) erro=r.erro; }
+    const m=E.dados.trad=E.dados.trad||{}, x=m[l]=m[l]||{}; ts.forEach((t,k)=>{ const y=P[k].monta(P[k].envia.map(z=>tem[z]||'')), q=I.duvida(l,t,y); if(!q){ x[t]=y; n++; delete D[l+t]; } else if(y){ D[l+t]=[y,q]; duv++; } }); }
+  LG.busy=''; if(n) E.dirty=true; V.msg=erro?['err','Nem tudo foi traduzido: '+erro+'. Pode escrever as traduções à mão.']:duv?['warn',`${duv===1?'Uma tradução automática não é de confiança':duv+' traduções automáticas não são de confiança'} nos termos de regata. Escreva-as à mão no cartão «Inglês e espanhol»: estão marcadas.`]:null; render(); return n; }
 const lgFalta=(k,st)=>{ const E=lgE(k,st); return lgOn(E.dados).filter(l=>lgTextos(k,E.dados,E.rec&&E.rec.pub&&E.rec.pub.dados).some(x=>!x.nome&&!lgDe(l,x.t,E.dados.trad))); };
 /* Antes de publicar: se traduziu agora, para, para alguém conferir */
 async function lgPronto(k,st){ const E=lgE(k,st); if(!lgOn(E.dados).length) return true;
   let n; try{ n=await lgTraduz(k,st); }catch(e){ V.msg=['err','Não publicado: '+String(e&&e.message||e)+'.']; render(); return false; }
-  const f=lgFalta(k,st); if(f.length){ if(!V.msg||V.msg[0]!=='err') V.msg=['err','Falta traduzir textos para '+lgLista(f)+'. Veja o cartão «Inglês e espanhol».']; render(); return false; }
+  const f=lgFalta(k,st); if(f.length){ const w=V.msg&&V.msg[0]!=='ok'?' '+V.msg[1]:''; V.msg=['err','Ainda não foi publicado: faltam traduções em '+lgLista(f)+'.'+(w||' Veja o cartão «Inglês e espanhol».')]; render(); return false; }
   if(n){ V.msg=['warn','Ainda não foi publicado. Os textos acabaram de ser traduzidos: confira-os no cartão «Inglês e espanhol» e carregue outra vez em «Publicar».']; render(); const c=document.getElementById('lgCartao'); if(c) c.scrollIntoView({block:'start'}); return false; }
   return true; }
 /* PDF numa língua. op.mud (aditamento) vem do português; aqui só se troca pelo texto traduzido */
@@ -5055,9 +5058,9 @@ function lgCartao(k,st,dis){ const E=lgE(k,st), d=E.dados, L=lgOn(d), pub=E.rec&
   if(L.length&&!window.IDIOMAS) lgCarrega().then(render).catch(()=>{ V.msg=['err','Não foi possível carregar as traduções. Recarregue a página.']; render(); });
   const chk=l=>`<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-lgon="${l}" data-lgk="${k}" ${d[l]?'checked':''} ${oc} style="width:20px;height:20px;min-height:0">${LGN[l][0].replace(/^./,c=>c.toUpperCase())}</label>`;
   let corpo=''; if(L.length&&window.IDIOMAS){ const T=lgTextos(k,d,pub&&pub.dados), falta=T.filter(x=>!x.nome&&L.some(l=>!lgDe(l,x.t,d.trad))).length;
-    const linha=x=>`<div style="border-top:1px solid var(--line);padding:8px 0"><p style="margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.t)}</p><div class="${L.length>1?'grid2':''}">${L.map(l=>{ const v=((d.trad||{})[l]||{})[x.t]||'', p=lgDe(l,x.t,null); return `<label class="fld" style="margin:0"><span>${LGN[l][1]}</span><textarea rows="${Math.min(4,Math.ceil(x.t.length/45)||1)}" lang="${l}" data-lgt="${esc(x.t)}" data-lgl="${l}" data-lgk="${k}" placeholder="${esc(p||(x.nome?'igual ao português':'por traduzir'))}" ${oc}>${esc(v)}</textarea></label>`; }).join('')}</div></div>`;
+    const linha=x=>`<div style="border-top:1px solid var(--line);padding:8px 0"><p style="margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.t)}</p><div class="${L.length>1?'grid2':''}">${L.map(l=>{ const v=((d.trad||{})[l]||{})[x.t]||'', p=lgDe(l,x.t,null); return `<label class="fld" style="margin:0"><span>${LGN[l][1]}</span><textarea rows="${Math.min(4,Math.ceil(x.t.length/45)||1)}" lang="${l}" data-lgt="${esc(x.t)}" data-lgl="${l}" data-lgk="${k}" placeholder="${esc(p||(x.nome?'igual ao português':'por traduzir'))}" ${oc}>${esc(v)}</textarea>${!v&&(LG.duv||{})[l+x.t]?`<small style="color:#9a3412;overflow-wrap:anywhere">Escreva à mão: o tradutor ${esc(LG.duv[l+x.t][1])}. Propôs «${esc(LG.duv[l+x.t][0])}».</small>`:''}</label>`; }).join('')}</div></div>`;
     const tx=T.filter(x=>!x.nome), nm=T.filter(x=>x.nome);
-    corpo=`${tx.length?`<h4 style="margin:12px 0 4px">O que escreveu, para conferir (${tx.length})</h4><p class="note">A tradução é automática. Confira sobretudo os termos de regata e corrija o que for preciso. Se mudar o texto português, essa parte é traduzida outra vez.</p>
+    corpo=`${tx.length?`<h4 style="margin:12px 0 4px">O que escreveu, para conferir (${tx.length})</h4><p class="note">A tradução é automática: confira e corrija o que for preciso. Se o tradutor falhar um termo de regata, a página avisa e pede que escreva à mão. Se mudar o texto português, essa parte é traduzida outra vez.</p>
       ${falta?`<p style="margin:0 0 8px"><button class="sm" data-act="lgtraduzir" data-k="${k}" ${oc}>Traduzir ${falta===1?'o texto que falta':'os '+falta+' textos que faltam'}</button></p>`:''}${tx.map(linha).join('')}`:'<p class="note">Não há textos seus para traduzir: tudo o que escreveu já tem tradução feita.</p>'}
       ${nm.length?`<details style="margin-top:8px"><summary>Nomes e contactos (ficam em português, se não escrever nada)</summary>${nm.map(linha).join('')}</details>`:''}`; }
   const tem=(doc&&doc.trad)||{}, est=LGS.filter(l=>tem[l]).map(l=>`${LGN[l][0]}, desde ${esc(quandoTxt(tem[l].at))}`).join('; ');
