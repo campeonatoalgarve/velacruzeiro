@@ -171,6 +171,18 @@ a.wabtn,.doc a.wabtn,.doc a.wabtn:hover{display:inline-block;margin-top:4px;padd
 /* resposta visual ao carregar em qualquer botão */
 button,.btnlink,nav a,a.wabtn{-webkit-tap-highlight-color:transparent;transition:transform .12s,filter .12s,box-shadow .12s}
 button:not(:disabled):active,.btnlink:active,nav a:active,a.wabtn:active{transform:scale(.94);filter:brightness(.8);box-shadow:inset 0 3px 8px rgba(0,0,0,.35);transition:none}
+/* ECRÃS GRANDES: a partir de 1600 px o conteúdo alarga; a partir de 2300 px alarga e aumenta tudo 30 %.
+   Abaixo de 1600 px (telemóvel, tablet, portátil) nada disto se aplica. O ecrã de TV e o diagrama dos protestos ficam de fora. */
+@media(min-width:1600px){body:not(.tv){--larg:1420px;--vh:1vh}
+.band,.loginband{padding-left:50px;padding-right:50px}.wrap{max-width:var(--larg)}
+header.top .wrap,.troca .wrap{max-width:calc(var(--larg) + 100px)!important;padding-left:50px!important;padding-right:50px!important}
+.hero .wrap:has(>.coast){display:grid;grid-template-columns:330px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:44px}
+.hero .wrap>.coast{grid-column:2;grid-row:1/span 2;margin-top:0;align-self:start}}
+@media(min-width:1850px){body:not(.tv){--larg:1600px}}
+@media(min-width:2300px){html:has(body:not(.tv)){zoom:1.3}body:not(.tv){--larg:1700px;--vh:calc(1vh / 1.3)}
+#diagCx{zoom:calc(1 / 1.3)}
+.usrscroll{max-height:calc(var(--vh)*100 - 140px)}.loading{min-height:calc(var(--vh)*60)}
+.dlg .card,.appjan .card{max-height:calc(var(--vh)*92)!important;overflow:auto}.dlg canvas{max-width:calc(var(--vh)*60)!important}}
 </style>
 </head>
 <body>
@@ -185,7 +197,7 @@ window.GAS = { mod: 'cru' /* página dos cruzeiros (app.js próprio, em desenvol
   function erro(msg) { document.getElementById('root').innerHTML = '<div class="loading">' + msg + '</div>'; }
   /* app.js começa a descarregar já, em paralelo com os dados */
   /* Versão do app.js: mudar a cada publicação (o navegador guarda o ficheiro e só o volta a descarregar quando muda). */
-  var VERSAO = '20261230f';
+  var VERSAO = '20270101a';
   var appUrl = 'app.js?v=' + VERSAO; /* app.js em desenvolvimento, só desta página. A vela ligeira usa o seu (estável), que só muda quando se passa para lá uma versão testada. */
   window.APP_NOME = 'Vela Cruzeiro'; window.APP_VERSAO = VERSAO;
   var am = document.createElement('script'); am.src = 'app-movel.js?v=' + VERSAO; am.async = false; document.head.appendChild(am);   /* app instalável */
